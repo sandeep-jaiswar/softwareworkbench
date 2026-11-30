@@ -17,3 +17,8 @@ def test_mcp_batch_returns_only_non_notification_responses():
 def test_empty_mcp_batch_is_invalid():
     response = McpServer(ToolRegistry()).handle_message([])
     assert response["error"]["code"] == -32600
+
+
+def test_malformed_batch_item_returns_invalid_request():
+    response = McpServer(ToolRegistry()).handle_message([1])
+    assert response[0]["error"]["code"] == -32600

@@ -108,6 +108,7 @@ The runtime must support replay.
 82. Decision-engine failures SHALL be committed and follow the same bounded repair path as provider failures.
 83. Decision-failure repairs SHALL apply the same deterministic context reduction as provider-failure repairs.
 84. MCP invalid tool-call parameters SHALL return JSON-RPC error code `-32602` without tool execution.
+85. MCP batches SHALL return an invalid-request response for each malformed non-object item.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

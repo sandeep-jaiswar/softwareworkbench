@@ -22,6 +22,8 @@ class McpServer:
         self.version = version
 
     def handle(self, request: dict[str, Any]) -> dict[str, Any] | None:
+        if not isinstance(request, dict):
+            return self._error(None, -32600, "Invalid Request")
         if request.get("jsonrpc") != "2.0" or "method" not in request:
             return self._error(request.get("id"), -32600, "Invalid Request")
         request_id = request.get("id")
