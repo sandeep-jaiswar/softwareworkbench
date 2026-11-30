@@ -1,0 +1,46 @@
+import json
+
+from softwareworkbench.learning import DspyOfflineLearner
+from softwareworkbench.qwen import SglangQwen3Provider, VllmQwen3Provider
+from softwareworkbench.rego import OpaHttpDecisionEngine
+from softwareworkbench.runtime import Decision, ExecutionState
+
+
+def test_opa_engine_sends_explicit_input_and_reads_decision():
+    calls = []
+
+    def transport(url, body):
+        calls.append((url, json.loads(body)))
+        return json.dumps({"result": {"action": "inspect", "arguments": {"goal": "x"},
+                                      "rationale": "Facts are required.", "policy_version": "rego-v1"}}).encode()
+
+    engine = OpaHttpDecisionEngine("http://opa:8181", "softwareworkbench/decision", transport=transport)
+    decision = engine.decide(ExecutionState("x"))
+    assert decision.action == "inspect"
+    assert calls[0][0].endswith("/v1/data/softwareworkbench/decision")
+    assert calls[0][1]["input"]["goal"] == "x"
+
+
+def test_qwen_adapters_use_openai_compatible_contract():
+    def transport(url, body):
+        request = json.loads(body)
+        assert url.endswith("/v1/chat/completions")
+        assert request["temperature"] == 0
+        return json.dumps({"choices": [{"message": {"content": '{"answer":"ok"}'}}]}).encode()
+
+    decision = Decision("implement", {"x": 1}, "facts")
+    assert VllmQwen3Provider("http://vllm", transport=transport).implement(decision) == {"answer": "ok"}
+    assert SglangQwen3Provider("http://sglang", transport=transport).implement(decision) == {"answer": "ok"}
+
+
+def test_dspy_learning_creates_a_proposal_without_deployment():
+    class Optimizer:
+        def compile(self, program, trainset):
+            return {"program": program, "examples": len(trainset)}
+
+    learner = DspyOfflineLearner(Optimizer(), evaluator=lambda candidate: 0.91)
+    proposal = learner.propose("program", ["a", "b"], source_policy="rego-v1")
+    assert proposal.status == "proposed"
+    assert proposal.source_policy == "rego-v1"
+    assert proposal.metric == 0.91
+    assert len(proposal.proposal_id) == 64

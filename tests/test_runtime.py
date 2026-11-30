@@ -1,0 +1,88 @@
+from softwareworkbench.runtime import AgentRuntime, Decision, Event
+from softwareworkbench.storage import JsonlEventLog
+from softwareworkbench.adapters import RunnableProvider
+
+
+class Provider:
+    def implement(self, decision):
+        if decision.action == "inspect":
+            return {"facts": "observed"}
+        return {"answer": "done"}
+
+
+class BrokenProvider:
+    def implement(self, decision):
+        raise RuntimeError("provider unavailable")
+
+
+def test_runtime_is_replayable_and_event_ids_are_stable():
+    first_runtime = AgentRuntime(Provider())
+    second_runtime = AgentRuntime(Provider())
+    assert first_runtime.run("answer the question").completed
+    assert second_runtime.run("answer the question").completed
+    assert [e.event_id for e in first_runtime.log.all()] == [e.event_id for e in second_runtime.log.all()]
+
+
+def test_decision_is_explicit_and_versioned():
+    runtime = AgentRuntime(Provider())
+    runtime.run("goal")
+    decision = runtime.log.all()[1].payload["decision"]
+    assert decision["policy_version"] == "rego-fixture-v1"
+    assert decision["action"] == "inspect"
+
+
+def test_provider_failure_is_bounded_and_recorded_as_repair():
+    runtime = AgentRuntime(BrokenProvider())
+    state = runtime.run("goal")
+    kinds = [event.kind for event in runtime.log.all()]
+    assert not state.completed
+    assert state.attempts == 3
+    assert kinds.count("effect.failed") == 3
+    assert kinds.count("run.repair_requested") == 3
+
+
+def test_jsonl_log_reloads_and_verifies_integrity(tmp_path):
+    path = tmp_path / "events.jsonl"
+    log = JsonlEventLog(path)
+    runtime = AgentRuntime(Provider(), log=log)
+    runtime.run("goal")
+    restored = JsonlEventLog(path)
+    assert restored.all() == log.all()
+
+
+def test_invalid_decision_is_rejected_before_provider_call():
+    class BadDecision:
+        def __call__(self, state):
+            return Decision("unknown", {}, "bad")
+
+    runtime = AgentRuntime(Provider(), decide=BadDecision())
+    try:
+        runtime.run("goal")
+    except ValueError as error:
+        assert "unsupported action" in str(error)
+    else:
+        raise AssertionError("invalid decision was accepted")
+
+
+def test_jsonl_log_rejects_tampering(tmp_path):
+    path = tmp_path / "events.jsonl"
+    log = JsonlEventLog(path)
+    log.append(Event("input", {"value": 1}))
+    path.write_text(path.read_text().replace('"value":1', '"value":2'), encoding="utf-8")
+    try:
+        JsonlEventLog(path)
+    except ValueError as error:
+        assert "integrity" in str(error)
+    else:
+        raise AssertionError("tampered log was accepted")
+
+
+def test_runnable_adapter_normalizes_scalar_output():
+    class Runnable:
+        def invoke(self, value):
+            assert value["action"] == "inspect"
+            return "observed"
+
+    result = RunnableProvider(Runnable()).implement(Decision("inspect", {}, "inspect"))
+    assert result == {"result": "observed"}
+

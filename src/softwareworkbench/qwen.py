@@ -1,0 +1,47 @@
+"""Qwen3 adapters for vLLM and SGLang OpenAI-compatible endpoints."""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+import json
+import urllib.request
+
+from .runtime import Decision
+
+
+class Qwen3Provider:
+    def __init__(self, base_url: str, model: str = "Qwen/Qwen3-8B", *, transport: Callable[[str, bytes], bytes] | None = None) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.transport = transport or self._request
+
+    @staticmethod
+    def _request(url: str, body: bytes) -> bytes:
+        request = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read()
+
+    def implement(self, decision: Decision) -> dict[str, Any]:
+        body = {"model": self.model, "temperature": 0, "messages": [
+            {"role": "system", "content": "Return a JSON object only. Do not add markdown."},
+            {"role": "user", "content": json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)},
+        ], "response_format": {"type": "json_object"}}
+        raw = self.transport(f"{self.base_url}/v1/chat/completions", json.dumps(body, sort_keys=True).encode())
+        response = json.loads(raw)
+        try:
+            content = response["choices"][0]["message"]["content"]
+            result = json.loads(content) if isinstance(content, str) else content
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("Qwen3 response is not valid structured output") from exc
+        if not isinstance(result, dict):
+            raise ValueError("Qwen3 output must be an object")
+        return result
+
+
+class VllmQwen3Provider(Qwen3Provider):
+    """vLLM uses the OpenAI-compatible endpoint without special handling."""
+
+
+class SglangQwen3Provider(Qwen3Provider):
+    """SGLang uses the same OpenAI-compatible endpoint contract."""
+
