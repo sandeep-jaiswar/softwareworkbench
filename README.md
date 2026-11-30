@@ -7,6 +7,95 @@ It separates **decision** from **implementation**:
 - A provider (OpenAI, Anthropic, or a test double) implements that action.
 - An append-only event log records every input, decision, effect, failure, and repair.
 
+## In simple terms
+
+SoftwareWorkbench is a safety and reliability layer for AI agents.
+
+An AI agent is a program that can make decisions and perform tasks. For example, an
+agent might read an invoice, check its fields, calculate the total, and approve it
+or send it for human review. SoftwareWorkbench helps keep this process controlled,
+visible, and easy to understand.
+
+It is a developer framework, not a ready-made end-user application. Developers use
+it to build AI workflows that need more trust and control than a normal chatbot.
+
+## Why this project exists
+
+AI agents are useful, but they can also make different decisions each time, call the
+wrong tool, return incorrect data, fail halfway through a task, or make it difficult
+to understand what happened. These problems matter when an agent handles invoices,
+payments, customer records, business operations, or other important work.
+
+SoftwareWorkbench gives the agent clear boundaries. A policy selects the next action,
+an approved provider or tool performs that action, and the result is checked before
+it changes the workflow.
+
+## How it works
+
+The framework separates two responsibilities:
+
+1. **Decision:** A policy decides what should happen next, such as “calculate the
+   invoice total.” OPA/Rego, LangChain, LangGraph, and other decision engines can be
+   used at this boundary.
+2. **Implementation:** A provider or registered tool performs the action. The agent
+   does not get unlimited control over the entire system.
+
+Every important step is recorded in an append-only event history. This history works
+like a security camera and a diary combined. It records the request, decision,
+reason, tool or provider, result, failure, retry, and final outcome.
+
+The history can be replayed later without calling the AI model again. This helps with
+testing, debugging, audits, and investigating failures.
+
+## Vision
+
+The project aims to make AI agents dependable enough for serious business use.
+
+In short:
+
+> AI should be allowed to help, while important actions remain controlled, visible,
+> testable, and recoverable.
+
+SoftwareWorkbench combines the flexibility of AI with the safety practices of
+traditional software systems. Workflows should be predictable, explainable,
+auditable, secure, and able to recover from known failures.
+
+## Main advantages
+
+- **Safety:** Tools must be registered and authorized before they can be used.
+- **Explainability:** Decisions include a rationale and are recorded in the event log.
+- **Replay:** A run can be reconstructed without calling the model or provider again.
+- **Controlled recovery:** Known failures can be retried or sent to a declared fallback,
+  within a fixed attempt limit.
+- **Validation:** Incorrect, incomplete, or unexpected results can be rejected before
+  they change the workflow.
+- **Provider flexibility:** The framework supports OpenAI-compatible models,
+  Anthropic, Qwen3, LangChain, LangGraph, and OPA/Rego.
+- **Offline testing:** The core runtime can be tested without network access or model
+  credentials.
+- **Human-controlled learning:** Improvement proposals can be created from past runs,
+  but they need explicit approval before they are accepted.
+- **Privacy-aware records:** Secret-shaped values are redacted before events are
+  stored or hashed.
+
+## Example: invoice processing
+
+The included invoice example shows the idea in a small workflow. It can:
+
+- Check whether an invoice is valid.
+- Calculate its subtotal, tax, and total.
+- Approve invoices below a limit.
+- Send expensive invoices for review.
+- Reject invalid invoices.
+- Retry a temporary system failure.
+- Produce an analytics report.
+
+Think of an AI agent as a clever employee. SoftwareWorkbench is the company’s set of
+rules and records around that employee: policies are the rules, tools are approved
+equipment, validation is quality checking, event logs are the audit diary, and replay
+is reviewing what happened. The agent can work quickly, but it cannot secretly change
+the rules or use anything without permission.
+
 The kernel has no mandatory model dependency. LangChain and LangGraph adapters belong
 at the edge, so replay and tests do not require a network or a model account.
 
@@ -87,6 +176,24 @@ engine, and can construct a local Qwen3-compatible provider without hosted crede
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for component ownership,
 execution flow, invariants, and deployment profiles.
+
+### JevBench integration
+
+The optional [`examples/jevbench_workbench_adapter.py`](examples/jevbench_workbench_adapter.py)
+runs JevBench tasks through SoftwareWorkbench and reports both JevBench metrics
+and runtime reliability metrics such as event count and replay agreement. It
+requires the JevBench repository installed locally. A smoke baseline is useful
+for checking the integration, but it is not an official leaderboard result:
+
+```powershell
+$env:PYTHONPATH="src"
+python examples/jevbench_workbench_adapter.py `
+  --tasks build/jevbench-upstream2/datasets/public/original.jsonl `
+  --limit 10
+```
+
+To evaluate an OpenAI-compatible local model, add `--endpoint` and `--model`.
+The generated summary is written to `build/jevbench-workbench-summary.json`.
 
 Repository CI runs the full test suite on Python 3.11, 3.12, and 3.13.
 See [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) for the ASD-STE100-style contract.
