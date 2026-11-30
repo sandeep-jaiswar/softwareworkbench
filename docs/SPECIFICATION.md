@@ -87,71 +87,71 @@ for serialized MCP and JSON-RPC calls.
 55. Prompt normalization SHALL report deterministic controlled-language review notes
     for vague terms, overlong purposes, and multiple actions. It SHALL NOT silently
     change the user request.
-55. OPA CLI evaluation SHALL support verification of the expected Rego bundle digest.
+56. OPA CLI evaluation SHALL support verification of the expected Rego bundle digest.
 The digest SHALL support a single policy file and a directory with stable relative
 path and content ordering.
-56. Event delivery SHALL support asynchronous consumers without changing event identity.
-57. The framework SHALL provide an asynchronous runtime with the same event and replay contracts.
-58. The composition API SHALL expose asynchronous execution.
-59. Asynchronous execution SHALL support the same strict policy-version gate as synchronous execution.
-60. Repository changes SHALL run the full test suite in continuous integration.
-61. Architecture documentation SHALL define component ownership and invariants.
-62. Event sealing SHALL redact secret-shaped fields before hashing and persistence.
-63. Tool execution SHALL optionally emit called, succeeded, and failed lifecycle events.
-64. Verified committed events SHALL be replayable to consumers without provider execution.
-65. The composition API SHALL bind tool lifecycle events to its committed event log and bus.
-66. Asynchronous execution SHALL include the same authorized tools and usage records as synchronous execution.
-67. Offline learning datasets SHALL expose a stable version derived from source events and examples.
-68. Learning proposals SHALL record the dataset version used by the DSPy optimizer.
-69. The built-in Rego fixture SHALL use the runtime policy version when strict gating is enabled.
-70. Offline learning SHALL correlate decisions and outcomes by run identity.
-71. Capability discovery SHALL report the built-in SWRL, ODRL, and PROV-O subsets.
-72. The built-in `reduce_context` repair SHALL deterministically reduce context before retry.
-73. Model adapters SHALL preserve provider-reported input and output token usage when available.
-74. Provider wrappers SHALL preserve provider-reported usage metadata after successful execution.
-75. The async usage tracker SHALL preserve the same estimated usage contract as the sync tracker.
-76. Prompt normalization SHALL extract supported controlled labels without hidden inference.
-77. Result verification wrappers SHALL preserve provider-reported usage metadata.
-78. Result verification SHALL reject boolean values where an integer is required.
-79. Async result verification SHALL await provider output before schema validation.
-80. LangChain and LangGraph SHALL expose async runnable adapters through `ainvoke` when available.
-81. LangChain and LangGraph SHALL expose async decision adapters through `ainvoke` when available.
-82. Decision-engine failures SHALL be committed and follow the same bounded repair path as provider failures.
-83. Decision-failure repairs SHALL apply the same deterministic context reduction as provider-failure repairs.
-84. MCP invalid tool-call parameters SHALL return JSON-RPC error code `-32602` without tool execution.
-85. MCP batches SHALL return an invalid-request response for each malformed non-object item.
-86. Run inspection SHALL report decision-engine failures separately from effect failures.
-87. Async event replay SHALL verify committed events before publishing them to awaitable consumers.
-88. Async provider routing SHALL preserve declared failover order and token-budget enforcement.
-89. Durable receipt commits SHALL serialize the file write and remain idempotent on repeat.
-90. Learning proposal writes SHALL be synchronized and flushed before returning.
-91. The composition API SHALL create DSPy proposals from committed history with policy and evidence bindings.
-92. Event sealing SHALL redact secret fields independent of key casing or separator style.
-93. TOML configuration SHALL expose the strict policy-version enforcement gate.
-94. The composition API SHALL support replay and inspection by explicit run identity.
-95. Bound tool events SHALL carry the active workbench run identity when one exists.
-96. The composition API SHALL establish run identity before provider execution for in-run tool calls.
-97. The composition API SHALL replay committed events through its synchronous and asynchronous buses.
-98. Policy repair decisions SHALL validate known actions and stop safely on unknown actions.
-99. The workbench async facade SHALL await asynchronous bus consumers during execution.
-100. The tool registry SHALL provide an async call boundary for awaitable handlers.
-101. Async tool lifecycle events SHALL await asynchronous event sinks before the call returns.
-102. MCP SHALL provide an async JSON-RPC boundary for awaitable tool handlers.
-106. MCP SHALL provide an async newline-delimited stdio transport boundary.
-107. MCP SHALL provide an async Streamable HTTP boundary for awaitable tool handlers.
-108. Capability discovery SHALL report built-in OPA/Rego, Qwen3, MCP, and CloudEvents boundaries.
-109. Qwen3 vLLM and SGLang adapters SHALL provide asynchronous OpenAI-compatible execution.
-110. OpenAI and Anthropic adapters SHALL provide non-blocking asynchronous execution.
-111. OPA HTTP and CLI decision adapters SHALL provide non-blocking asynchronous execution.
-112. The composition API SHALL optionally persist learning proposals without approving them.
-113. The composition API SHALL expose explicit metric and evidence gates for proposal approval.
-114. DSPy proposal fingerprints SHALL not depend on object memory addresses.
-103. Runtime controls SHALL be loadable from TOML without hidden ambient state.
-104. Rejected decisions SHALL be committed with a rejection event and failed run outcome before the error is raised.
-105. Run inspection SHALL report decision rejections separately from decision-engine failures.
-115. A decision with action `tool` SHALL execute the named registered tool through
+57. Event delivery SHALL support asynchronous consumers without changing event identity.
+58. The framework SHALL provide an asynchronous runtime with the same event and replay contracts.
+59. The composition API SHALL expose asynchronous execution.
+60. Asynchronous execution SHALL support the same strict policy-version gate as synchronous execution.
+61. Repository changes SHALL run the full test suite in continuous integration.
+62. Architecture documentation SHALL define component ownership and invariants.
+63. Event sealing SHALL redact secret-shaped fields before hashing and persistence.
+64. Tool execution SHALL optionally emit called, succeeded, and failed lifecycle events.
+65. Verified committed events SHALL be replayable to consumers without provider execution.
+66. The composition API SHALL bind tool lifecycle events to its committed event log and bus.
+67. Asynchronous execution SHALL include the same authorized tools and usage records as synchronous execution.
+68. Offline learning datasets SHALL expose a stable version derived from source events and examples.
+69. Learning proposals SHALL record the dataset version used by the DSPy optimizer.
+70. The built-in Rego fixture SHALL use the runtime policy version when strict gating is enabled.
+71. Offline learning SHALL correlate decisions and outcomes by run identity.
+72. Capability discovery SHALL report the built-in SWRL, ODRL, and PROV-O subsets.
+73. The built-in `reduce_context` repair SHALL deterministically reduce context before retry.
+74. Model adapters SHALL preserve provider-reported input and output token usage when available.
+75. Provider wrappers SHALL preserve provider-reported usage metadata after successful execution.
+76. The async usage tracker SHALL preserve the same estimated usage contract as the sync tracker.
+77. Prompt normalization SHALL extract supported controlled labels without hidden inference.
+78. Result verification wrappers SHALL preserve provider-reported usage metadata.
+79. Result verification SHALL reject boolean values where an integer is required.
+80. Async result verification SHALL await provider output before schema validation.
+81. LangChain and LangGraph SHALL expose async runnable adapters through `ainvoke` when available.
+82. LangChain and LangGraph SHALL expose async decision adapters through `ainvoke` when available.
+83. Decision-engine failures SHALL be committed and follow the same bounded repair path as provider failures.
+84. Decision-failure repairs SHALL apply the same deterministic context reduction as provider-failure repairs.
+85. MCP invalid tool-call parameters SHALL return JSON-RPC error code `-32602` without tool execution.
+86. MCP batches SHALL return an invalid-request response for each malformed non-object item.
+87. Run inspection SHALL report decision-engine failures separately from effect failures.
+88. Async event replay SHALL verify committed events before publishing them to awaitable consumers.
+89. Async provider routing SHALL preserve declared failover order and token-budget enforcement.
+90. Durable receipt commits SHALL serialize the file write and remain idempotent on repeat.
+91. Learning proposal writes SHALL be synchronized and flushed before returning.
+92. The composition API SHALL create DSPy proposals from committed history with policy and evidence bindings.
+93. Event sealing SHALL redact secret fields independent of key casing or separator style.
+94. TOML configuration SHALL expose the strict policy-version enforcement gate.
+95. The composition API SHALL support replay and inspection by explicit run identity.
+96. Bound tool events SHALL carry the active workbench run identity when one exists.
+97. The composition API SHALL establish run identity before provider execution for in-run tool calls.
+98. The composition API SHALL replay committed events through its synchronous and asynchronous buses.
+99. Policy repair decisions SHALL validate known actions and stop safely on unknown actions.
+100. The workbench async facade SHALL await asynchronous bus consumers during execution.
+101. The tool registry SHALL provide an async call boundary for awaitable handlers.
+102. Async tool lifecycle events SHALL await asynchronous event sinks before the call returns.
+103. MCP SHALL provide an async JSON-RPC boundary for awaitable tool handlers.
+104. MCP SHALL provide an async newline-delimited stdio transport boundary.
+105. MCP SHALL provide an async Streamable HTTP boundary for awaitable tool handlers.
+106. Capability discovery SHALL report built-in OPA/Rego, Qwen3, MCP, and CloudEvents boundaries.
+107. Qwen3 vLLM and SGLang adapters SHALL provide asynchronous OpenAI-compatible execution.
+108. OpenAI and Anthropic adapters SHALL provide non-blocking asynchronous execution.
+109. OPA HTTP and CLI decision adapters SHALL provide non-blocking asynchronous execution.
+110. The composition API SHALL optionally persist learning proposals without approving them.
+111. The composition API SHALL expose explicit metric and evidence gates for proposal approval.
+112. DSPy proposal fingerprints SHALL not depend on object memory addresses.
+113. Runtime controls SHALL be loadable from TOML without hidden ambient state.
+114. Rejected decisions SHALL be committed with a rejection event and failed run outcome before the error is raised.
+115. Run inspection SHALL report decision rejections separately from decision-engine failures.
+116. A decision with action `tool` SHALL execute the named registered tool through
     the same authorization and lifecycle-event boundary as direct tool calls.
-116. A tool decision SHALL update execution facts only after successful tool
+117. A tool decision SHALL update execution facts only after successful tool
     completion. Tool failure SHALL follow the bounded repair path.
 
 ## Event names
