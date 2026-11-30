@@ -118,6 +118,17 @@ def test_workbench_normalizes_raw_prompt_before_execution():
     assert "PURPOSE: Build an invoice workflow." in state.facts["work_specification"]
 
 
+def test_workbench_selects_context_by_priority_and_budget():
+    from softwareworkbench.controls import ContextItem, TokenBudget
+
+    workbench = SoftwareWorkbench(Provider(), token_budget=TokenBudget(3, 10))
+    selected = workbench.run("goal", context_items=(
+        ContextItem("low", "low priority", 0),
+        ContextItem("high", "high", 10),
+    ))
+    assert selected.facts["context"] == [{"key": "high", "text": "high", "priority": 10}]
+
+
 def test_workbench_exposes_configured_semantic_toolchain():
     from softwareworkbench.semantic import SemanticToolchain
 

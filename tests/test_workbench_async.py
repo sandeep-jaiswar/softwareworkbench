@@ -123,6 +123,20 @@ def test_workbench_async_can_enforce_provider_result_contract():
     assert [event.kind for event in events].count("effect.failed") == 3
 
 
+def test_workbench_async_selects_context_before_manifest_creation():
+    from softwareworkbench.controls import ContextItem, TokenBudget
+
+    async def run():
+        workbench = SoftwareWorkbench(Provider(), token_budget=TokenBudget(3, 10))
+        return await workbench.run_async("goal", context_items=(
+            ContextItem("low", "low priority", 0),
+            ContextItem("high", "high", 10),
+        ))
+
+    state = asyncio.run(run())
+    assert state.facts["context"][0]["key"] == "high"
+
+
 def test_overlapping_async_runs_keep_tool_events_correlated():
     async def run():
         gate = asyncio.Event()

@@ -8,7 +8,7 @@ import os
 from contextvars import ContextVar
 from typing import Any
 
-from .controls import RunManifest, TokenBudget, ToolPolicy
+from .controls import ContextItem, ContextSelector, RunManifest, TokenBudget, ToolPolicy
 from .events import (AsyncEventReplayDispatcher, AsyncInMemoryEventBus,
                      ExecutionReplayer, EventReplayDispatcher)
 from .mcp import McpServer
@@ -177,9 +177,12 @@ class SoftwareWorkbench:
         self.tools.register(spec)
         return self
 
-    def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
+    def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None,
+            context_items: Any | None = None):
         facts = dict(initial_facts or {})
         budget = self.token_budget or TokenBudget(4096, 1024)
+        if context_items is not None:
+            facts["context"] = self._selected_context(context_items, budget)
         run_id = RunManifest.create(
             goal, policy_version=self.policy_version,
             model=self.model_name or type(self.provider).__name__, budget=budget,
@@ -201,15 +204,31 @@ class SoftwareWorkbench:
         finally:
             self._run_context.reset(token)
 
-    def run_prompt(self, prompt: str, *, initial_facts: dict[str, Any] | None = None):
+    @staticmethod
+    def _selected_context(items: Any, budget: TokenBudget) -> list[dict[str, Any]]:
+        if items is None:
+            return []
+        selected = ContextSelector().select(tuple(items), budget)
+        return [{"key": item.key, "text": item.text, "priority": item.priority} for item in selected]
+
+    def select_context(self, items: Any) -> tuple[ContextItem, ...]:
+        """Select context deterministically under the configured input budget."""
+        budget = self.token_budget or TokenBudget(4096, 1024)
+        return ContextSelector().select(tuple(items), budget)
+
+    def run_prompt(self, prompt: str, *, initial_facts: dict[str, Any] | None = None,
+                   context_items: Any | None = None):
         specification = normalize_prompt(prompt)
         facts = dict(initial_facts or {})
         facts["work_specification"] = specification.render()
-        return self.run(specification.purpose, initial_facts=facts)
+        return self.run(specification.purpose, initial_facts=facts, context_items=context_items)
 
-    async def run_async(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
+    async def run_async(self, goal: str, *, initial_facts: dict[str, Any] | None = None,
+                        context_items: Any | None = None):
         facts = dict(initial_facts or {})
         budget = self.token_budget or TokenBudget(4096, 1024)
+        if context_items is not None:
+            facts["context"] = self._selected_context(context_items, budget)
         run_id = RunManifest.create(
             goal, policy_version=self.policy_version,
             model=self.model_name or type(self.provider).__name__, budget=budget,
