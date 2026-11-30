@@ -218,6 +218,8 @@ PROV-O tool success events SHALL include the canonical activity, entity, and
 `prov_o` relations used for the provenance result.
 Direct semantic-tool calls SHALL use the same allow-list and ODRL authorization
 gate as registered-tool calls.
+Asynchronous registered-tool calls SHALL offload synchronous handlers from the
+event loop and SHALL preserve called/succeeded/failed event ordering.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.
 The run manifest includes an input fingerprint so different inputs cannot share a run identity.
 Replay and inspection select the latest run by default or an explicit run ID.

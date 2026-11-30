@@ -74,3 +74,22 @@ def test_tool_discovery_uses_pydantic_schema_when_available():
     tools = ToolRegistry(ToolPolicy(["search"]))
     tools.register(ToolSpec("search", "Search", {"type": "object"}, lambda _: "ok", Input))
     assert tools.list_tools()[0]["inputSchema"]["properties"]["query"]["type"] == "string"
+
+
+def test_async_tool_call_offloads_synchronous_handler():
+    import asyncio
+    import threading
+
+    loop_thread = threading.get_ident()
+    handler_thread = []
+    tools = ToolRegistry(ToolPolicy(["probe"]))
+    tools.register(ToolSpec("probe", "Probe", {
+        "type": "object", "properties": {}, "required": []
+    }, lambda _: handler_thread.append(threading.get_ident()) or 3))
+
+    async def call():
+        return await tools.call_tool_async("probe", {})
+
+    result = asyncio.run(call())
+    assert result.output == 3
+    assert handler_thread[0] != loop_thread

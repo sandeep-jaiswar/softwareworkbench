@@ -109,12 +109,18 @@ class ToolRegistry:
 
     async def call_tool_async(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         """Call a registered tool while awaiting an async handler when needed."""
+        import asyncio
+
         await self._emit_async("tool.called", {"name": name, "arguments": arguments})
         try:
             self.authorize(name, arguments)
             spec = self._tools[name]
             self._validate(spec.input_schema, arguments, spec.input_model)
-            output = spec.handler(arguments)
+            if inspect.iscoroutinefunction(spec.handler) or inspect.iscoroutinefunction(
+                    getattr(spec.handler, "__call__", None)):
+                output = spec.handler(arguments)
+            else:
+                output = await asyncio.to_thread(spec.handler, arguments)
             if inspect.isawaitable(output):
                 output = await output
             self._validate_model(spec.output_model, output)
