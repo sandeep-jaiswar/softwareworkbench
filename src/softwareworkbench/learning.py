@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections import deque
 from hashlib import sha256
 from typing import Any, Callable
 import json
@@ -48,13 +49,13 @@ class LearningDataset:
     def from_events(cls, events: list[Event] | tuple[Event, ...]) -> "LearningDataset":
         examples: list[dict[str, Any]] = []
         source_event_ids: list[str] = []
-        pending: dict[str, dict[str, Any]] = {}
+        pending: dict[str, deque[dict[str, Any]]] = {}
         for event in events:
             run_id = str(event.payload.get("run_id", ""))
             if event.kind == "decision.made":
-                pending[run_id] = event.payload["decision"]
-            elif run_id in pending and event.kind in {"effect.succeeded", "effect.failed"}:
-                example = {"decision": pending.pop(run_id), "outcome": event.kind,
+                pending.setdefault(run_id, deque()).append(event.payload["decision"])
+            elif run_id in pending and pending[run_id] and event.kind in {"effect.succeeded", "effect.failed"}:
+                example = {"decision": pending[run_id].popleft(), "outcome": event.kind,
                                  "result": event.payload.get("result"),
                                  "error": event.payload.get("error")}
                 if run_id:

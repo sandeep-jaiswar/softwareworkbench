@@ -67,3 +67,14 @@ def test_learning_dataset_does_not_cross_pair_concurrent_runs():
     assert [(item["run_id"], item["decision"]["action"]) for item in dataset.examples] == [
         ("a", "inspect"), ("b", "implement")
     ]
+
+
+def test_learning_dataset_pairs_multiple_steps_in_one_run_in_order():
+    events = (
+        Event("decision.made", {"run_id": "run", "decision": {"action": "inspect"}}),
+        Event("decision.made", {"run_id": "run", "decision": {"action": "implement"}}),
+        Event("effect.succeeded", {"run_id": "run", "action": "inspect", "result": {"facts": 1}}),
+        Event("effect.failed", {"run_id": "run", "action": "implement", "error": "TimeoutError"}),
+    )
+    dataset = LearningDataset.from_events(events)
+    assert [item["decision"]["action"] for item in dataset.examples] == ["inspect", "implement"]
