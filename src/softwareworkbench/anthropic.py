@@ -42,6 +42,9 @@ class AnthropicProvider:
         raw = self.transport(f"{self.base_url}/v1/messages", json.dumps(body, sort_keys=True).encode(), headers)
         response = json.loads(raw)
         self.last_usage = usage_from_response(response)
+        if self.last_usage is not None and (self.last_usage.input_tokens > self.budget.input_tokens or
+                self.last_usage.output_tokens > self.budget.output_tokens):
+            raise TokenBudgetExceeded("provider-reported token budget exceeded")
         try:
             content = response["content"][0]["text"]
             result = json.loads(content) if isinstance(content, str) else content

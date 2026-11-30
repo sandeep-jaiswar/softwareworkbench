@@ -43,6 +43,9 @@ class OpenAIProvider:
         raw = self.transport(f"{self.base_url}/v1/chat/completions", json.dumps(body, sort_keys=True).encode(), headers)
         response = json.loads(raw)
         self.last_usage = usage_from_response(response)
+        if self.last_usage is not None and (self.last_usage.input_tokens > self.budget.input_tokens or
+                self.last_usage.output_tokens > self.budget.output_tokens):
+            raise TokenBudgetExceeded("provider-reported token budget exceeded")
         try:
             content = response["choices"][0]["message"]["content"]
             result = json.loads(content) if isinstance(content, str) else content

@@ -44,3 +44,13 @@ def test_openai_adapter_enforces_input_budget_before_transport():
     with pytest.raises(TokenBudgetExceeded, match="input"):
         provider.implement(Decision("implement", {"context": "x" * 100}, "facts"))
     assert not called
+
+
+def test_openai_adapter_enforces_reported_output_usage():
+    def transport(url, body, headers):
+        return json.dumps({"choices": [{"message": {"content": '{"answer":"ok"}'}}],
+                           "usage": {"prompt_tokens": 1, "completion_tokens": 20}}).encode()
+
+    provider = OpenAIProvider("test-key", budget=TokenBudget(100, 2), transport=transport)
+    with pytest.raises(TokenBudgetExceeded, match="provider-reported"):
+        provider.implement(Decision("implement", {}, "facts"))
