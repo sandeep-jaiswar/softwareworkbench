@@ -201,6 +201,8 @@ The composition API SHALL provide a first-class subscription that publishes ever
 committed bus event through that CloudEvents boundary.
 CloudEvents received at the framework boundary SHALL verify the committed event
 ID against the event type, sequence, and content before acceptance.
+CloudEvents accepted at the framework boundary SHALL retain the same secret
+redaction applied during event sealing.
 The composition API SHALL optionally apply result verification to the primary and
 declared fallback providers before effects change execution state.
 The composition API SHALL support deterministic priority-ordered context selection

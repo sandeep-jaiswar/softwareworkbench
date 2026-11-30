@@ -24,6 +24,12 @@ def test_cloud_event_rejects_tampered_committed_content():
         from_cloudevent(document)
 
 
+def test_cloud_event_ingress_preserves_event_redaction():
+    event = Event("input", {"api_key": "secret", "value": 1}).seal(1)
+    received = from_cloudevent(to_cloudevent(event))
+    assert received.payload["api_key"] == "[REDACTED]"
+
+
 def test_cloudevent_publisher_preserves_committed_identity():
     event = Event("input", {"value": 1}).seal(1)
     received = []

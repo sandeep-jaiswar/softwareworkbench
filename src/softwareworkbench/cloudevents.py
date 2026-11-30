@@ -27,9 +27,10 @@ def from_cloudevent(document: dict[str, Any]) -> Event:
     if not isinstance(payload, dict):
         raise ValueError("CloudEvent data must be an object")
     event = Event(document["type"], payload, sequence, document["id"])
-    if event.event_id != event.seal(sequence).event_id:
+    sealed = event.seal(sequence)
+    if event.event_id != sealed.event_id:
         raise ValueError("CloudEvent event ID does not match committed event content")
-    return event
+    return sealed
 
 
 class CloudEventPublisher:
