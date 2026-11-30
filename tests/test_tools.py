@@ -59,3 +59,18 @@ def test_tool_registry_supports_pydantic_compatible_models():
     }, lambda args: {"answer": args["query"]}, Input, Output))
     assert tools.call_tool("search", {"query": "workbench"}).ok
     assert not tools.call_tool("search", {"query": 3}).ok
+
+
+def test_tool_discovery_uses_pydantic_schema_when_available():
+    class Input:
+        @classmethod
+        def model_validate(cls, value):
+            return cls()
+
+        @classmethod
+        def model_json_schema(cls):
+            return {"type": "object", "properties": {"query": {"type": "string"}}}
+
+    tools = ToolRegistry(ToolPolicy(["search"]))
+    tools.register(ToolSpec("search", "Search", {"type": "object"}, lambda _: "ok", Input))
+    assert tools.list_tools()[0]["inputSchema"]["properties"]["query"]["type"] == "string"

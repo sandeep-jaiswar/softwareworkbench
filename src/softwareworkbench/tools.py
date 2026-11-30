@@ -20,8 +20,16 @@ class ToolSpec:
     output_model: Any | None = None
 
     def public(self) -> dict[str, Any]:
+        schema = dict(self.input_schema)
+        schema_factory = getattr(self.input_model, "model_json_schema", None)
+        if schema_factory is None:
+            schema_factory = getattr(self.input_model, "schema", None)
+        if callable(schema_factory):
+            generated = schema_factory()
+            if isinstance(generated, dict):
+                schema = generated
         return {"name": self.name, "description": self.description,
-                "inputSchema": dict(self.input_schema)}
+                "inputSchema": schema}
 
 
 @dataclass(frozen=True)
