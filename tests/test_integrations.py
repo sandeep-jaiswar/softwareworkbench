@@ -26,10 +26,13 @@ def test_qwen_adapters_use_openai_compatible_contract():
         request = json.loads(body)
         assert url.endswith("/v1/chat/completions")
         assert request["temperature"] == 0
-        return json.dumps({"choices": [{"message": {"content": '{"answer":"ok"}'}}]}).encode()
+        return json.dumps({"choices": [{"message": {"content": '{"answer":"ok"}'}}],
+                           "usage": {"prompt_tokens": 3, "completion_tokens": 2}}).encode()
 
     decision = Decision("implement", {"x": 1}, "facts")
-    assert VllmQwen3Provider("http://vllm", transport=transport).implement(decision) == {"answer": "ok"}
+    vllm = VllmQwen3Provider("http://vllm", transport=transport)
+    assert vllm.implement(decision) == {"answer": "ok"}
+    assert vllm.last_usage.as_dict() == {"input_tokens": 3, "output_tokens": 2, "estimated": False}
     assert SglangQwen3Provider("http://sglang", transport=transport).implement(decision) == {"answer": "ok"}
 
 

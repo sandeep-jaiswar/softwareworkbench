@@ -8,6 +8,7 @@ import urllib.request
 
 from .controls import TokenBudget
 from .runtime import Decision
+from .usage import usage_from_response
 
 
 class AnthropicProvider:
@@ -34,8 +35,10 @@ class AnthropicProvider:
         headers = {"content-type": "application/json", "x-api-key": self.api_key,
                    "anthropic-version": "2023-06-01"}
         raw = self.transport(f"{self.base_url}/v1/messages", json.dumps(body, sort_keys=True).encode(), headers)
+        response = json.loads(raw)
+        self.last_usage = usage_from_response(response)
         try:
-            content = json.loads(raw)["content"][0]["text"]
+            content = response["content"][0]["text"]
             result = json.loads(content) if isinstance(content, str) else content
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise ValueError("Anthropic response is not valid structured output") from exc

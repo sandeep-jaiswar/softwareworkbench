@@ -8,6 +8,7 @@ import urllib.request
 
 from .controls import TokenBudget
 from .runtime import Decision
+from .usage import usage_from_response
 
 
 class OpenAIProvider:
@@ -35,8 +36,10 @@ class OpenAIProvider:
                 ]}
         headers = {"content-type": "application/json", "authorization": f"Bearer {self.api_key}"}
         raw = self.transport(f"{self.base_url}/v1/chat/completions", json.dumps(body, sort_keys=True).encode(), headers)
+        response = json.loads(raw)
+        self.last_usage = usage_from_response(response)
         try:
-            content = json.loads(raw)["choices"][0]["message"]["content"]
+            content = response["choices"][0]["message"]["content"]
             result = json.loads(content) if isinstance(content, str) else content
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise ValueError("OpenAI response is not valid structured output") from exc

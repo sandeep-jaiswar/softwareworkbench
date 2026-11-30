@@ -8,6 +8,7 @@ import urllib.request
 
 from .runtime import Decision
 from .controls import TokenBudget
+from .usage import usage_from_response
 
 
 class OpenAICompatibleProvider:
@@ -31,6 +32,7 @@ class OpenAICompatibleProvider:
         ], "response_format": {"type": "json_object"}}
         raw = self.transport(f"{self.base_url}/v1/chat/completions", json.dumps(body, sort_keys=True).encode())
         response = json.loads(raw)
+        self.last_usage = usage_from_response(response)
         try:
             content = response["choices"][0]["message"]["content"]
             result = json.loads(content) if isinstance(content, str) else content

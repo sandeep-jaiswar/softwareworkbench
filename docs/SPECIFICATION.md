@@ -96,6 +96,7 @@ The runtime must support replay.
 70. Offline learning SHALL correlate decisions and outcomes by run identity.
 71. Capability discovery SHALL report the built-in SWRL, ODRL, and PROV-O subsets.
 72. The built-in `reduce_context` repair SHALL deterministically reduce context before retry.
+73. Model adapters SHALL preserve provider-reported input and output token usage when available.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

@@ -20,6 +20,18 @@ class Usage:
         return asdict(self)
 
 
+def usage_from_response(response: Any) -> Usage | None:
+    """Normalize common OpenAI-compatible and Anthropic usage fields."""
+    raw = response.get("usage") if isinstance(response, dict) else None
+    if not isinstance(raw, dict):
+        return None
+    input_tokens = raw.get("input_tokens", raw.get("prompt_tokens"))
+    output_tokens = raw.get("output_tokens", raw.get("completion_tokens"))
+    if not isinstance(input_tokens, int) or not isinstance(output_tokens, int):
+        return None
+    return Usage(input_tokens, output_tokens, estimated=False)
+
+
 class UsageTrackingProvider:
     def __init__(self, provider: Any) -> None:
         self.provider = provider
