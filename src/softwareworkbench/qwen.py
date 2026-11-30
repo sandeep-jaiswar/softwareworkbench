@@ -1,4 +1,4 @@
-"""Qwen3 adapters for vLLM and SGLang OpenAI-compatible endpoints."""
+"""OpenAI-compatible implementation providers and Qwen3 specializations."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from .runtime import Decision
 from .controls import TokenBudget
 
 
-class Qwen3Provider:
-    def __init__(self, base_url: str, model: str = "Qwen/Qwen3-8B", *, budget: TokenBudget | None = None,
+class OpenAICompatibleProvider:
+    def __init__(self, base_url: str, model: str, *, budget: TokenBudget | None = None,
                  transport: Callable[[str, bytes], bytes] | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
@@ -35,10 +35,16 @@ class Qwen3Provider:
             content = response["choices"][0]["message"]["content"]
             result = json.loads(content) if isinstance(content, str) else content
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
-            raise ValueError("Qwen3 response is not valid structured output") from exc
+            raise ValueError("OpenAI-compatible response is not valid structured output") from exc
         if not isinstance(result, dict):
             raise ValueError("Qwen3 output must be an object")
         return result
+
+
+class Qwen3Provider(OpenAICompatibleProvider):
+    def __init__(self, base_url: str, model: str = "Qwen/Qwen3-8B", *, budget: TokenBudget | None = None,
+                 transport: Callable[[str, bytes], bytes] | None = None) -> None:
+        super().__init__(base_url, model, budget=budget, transport=transport)
 
 
 class VllmQwen3Provider(Qwen3Provider):

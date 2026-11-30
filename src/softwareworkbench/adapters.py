@@ -31,6 +31,22 @@ class LangChainRunnableProvider(RunnableProvider):
     """Named adapter for a LangChain Runnable with the standard ``invoke`` API."""
 
 
+class LangChainDecisionEngine:
+    """Adapt a LangChain Runnable to the typed decision-engine boundary."""
+
+    def __init__(self, runnable: Any) -> None:
+        self.runnable = runnable
+
+    def decide(self, state: ExecutionState) -> Decision:
+        output = self.runnable.invoke({"goal": state.goal, "facts": state.facts,
+                                       "attempts": state.attempts, "completed": state.completed})
+        if isinstance(output, dict) and isinstance(output.get("decision"), dict):
+            output = output["decision"]
+        if not isinstance(output, dict):
+            raise ValueError("LangChain decision output must be an object")
+        return decision_from_result(output)
+
+
 class LangGraphProvider(RunnableProvider):
     """Adapter for a compiled LangGraph graph with the standard ``invoke`` API."""
 

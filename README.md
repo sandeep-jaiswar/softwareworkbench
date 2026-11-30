@@ -40,5 +40,10 @@ event log, tools, MCP server, and replay support behind one framework API.
 
 Use `normalize_prompt()` to turn an unstructured request into a reviewable work
 specification before execution.
+
+```powershell
+softwareworkbench capabilities
+softwareworkbench specify "Build an invoice workflow."
+```
 See [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) for the ASD-STE100-style contract.
 

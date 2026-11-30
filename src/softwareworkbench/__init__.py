@@ -3,13 +3,13 @@
 from .runtime import AgentRuntime, Decision, Event, EventLog, ExecutionState
 from .storage import JsonlEventLog
 from .rego import OpaCliDecisionEngine, OpaHttpDecisionEngine, RegoFixtureEngine
-from .qwen import Qwen3Provider, SglangQwen3Provider, VllmQwen3Provider
+from .qwen import OpenAICompatibleProvider, Qwen3Provider, SglangQwen3Provider, VllmQwen3Provider
 from .healing import RepairAction, SelfHealer
 from .learning import LearningDataset, LearningProposalStore
 from .events import ExecutionReplayer, IdempotentConsumer, InMemoryEventBus, JsonlReceiptStore, ReceiptStore
 from .controls import ContextItem, ContextSelector, RunManifest, TokenBudget, ToolPolicy
 from .verification import ResultVerifier, VerifiedProvider
-from .adapters import LangChainRunnableProvider, LangGraphDecisionEngine, LangGraphProvider
+from .adapters import LangChainDecisionEngine, LangChainRunnableProvider, LangGraphDecisionEngine, LangGraphProvider
 from .tools import ToolRegistry, ToolResult, ToolSpec
 from .mcp import McpServer
 from .workbench import SoftwareWorkbench
@@ -21,11 +21,11 @@ from .semantic import ProvenanceRecord, SemanticToolchain
 from .capabilities import available as available_capabilities, require as require_capabilities
 
 __all__ = ["AgentRuntime", "Decision", "Event", "EventLog", "ExecutionState", "JsonlEventLog",
-           "OpaCliDecisionEngine", "OpaHttpDecisionEngine", "RegoFixtureEngine", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
+           "OpaCliDecisionEngine", "OpaHttpDecisionEngine", "RegoFixtureEngine", "OpenAICompatibleProvider", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
            "RepairAction", "SelfHealer", "LearningDataset", "LearningProposalStore"]
 __all__ += ["ExecutionReplayer", "IdempotentConsumer", "InMemoryEventBus", "JsonlReceiptStore", "ReceiptStore"]
 __all__ += ["ContextItem", "ContextSelector", "RunManifest", "TokenBudget", "ToolPolicy"]
-__all__ += ["ResultVerifier", "VerifiedProvider", "LangChainRunnableProvider", "LangGraphDecisionEngine", "LangGraphProvider"]
+__all__ += ["ResultVerifier", "VerifiedProvider", "LangChainDecisionEngine", "LangChainRunnableProvider", "LangGraphDecisionEngine", "LangGraphProvider"]
 __all__ += ["ToolRegistry", "ToolResult", "ToolSpec"]
 __all__ += ["McpServer"]
 __all__ += ["SoftwareWorkbench"]

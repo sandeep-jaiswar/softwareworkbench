@@ -39,7 +39,7 @@ The runtime must support replay.
 16. A replay SHALL rebuild state without calling a provider or a model.
 17. A provider result SHALL pass its declared schema before state mutation.
 18. LangChain and LangGraph adapters SHALL use their standard `invoke` boundary.
-19. A LangGraph decision adapter SHALL return the same typed decision contract as OPA/Rego.
+19. LangChain and LangGraph decision adapters SHALL return the same typed decision contract as OPA/Rego.
 20. Tools SHALL be registered before use.
 21. Tool calls SHALL pass authorization and input-schema validation.
 22. The tool surface SHALL expose deterministic `list_tools` and `call_tool` operations.
@@ -65,6 +65,8 @@ The runtime must support replay.
 42. Failed handlers SHALL be retryable. Receipt state SHALL support durable reload.
 43. Event log append SHALL serialize concurrent writers and preserve sequence integrity.
 44. Providers SHALL support deterministic input and output token-budget enforcement.
+45. OpenAI-compatible providers SHALL be reusable for Qwen3 and other compatible models.
+46. The framework SHALL provide a dependency-free CLI for capability checks and prompt normalization.
 
 ## Event names
 
