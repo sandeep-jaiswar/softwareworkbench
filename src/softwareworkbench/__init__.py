@@ -22,6 +22,7 @@ from .capabilities import available as available_capabilities, require as requir
 from .config import WorkbenchConfig
 from .anthropic import AnthropicProvider
 from .openai import OpenAIProvider
+from .usage import Usage, UsageTrackingProvider
 
 __all__ = ["AgentRuntime", "Decision", "Event", "EventLog", "ExecutionState", "JsonlEventLog",
            "OpaCliDecisionEngine", "OpaHttpDecisionEngine", "RegoFixtureEngine", "OpenAICompatibleProvider", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
@@ -41,4 +42,5 @@ __all__ += ["available_capabilities", "require_capabilities"]
 __all__ += ["WorkbenchConfig"]
 __all__ += ["AnthropicProvider"]
 __all__ += ["OpenAIProvider"]
+__all__ += ["Usage", "UsageTrackingProvider"]
 

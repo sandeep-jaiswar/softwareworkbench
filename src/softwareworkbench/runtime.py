@@ -147,7 +147,11 @@ class AgentRuntime:
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)
-                self._emit(Event("effect.succeeded", {"action": decision.action, "result": result}))
+                usage = getattr(self.provider, "last_usage", None)
+                effect = {"action": decision.action, "result": result}
+                if usage is not None and hasattr(usage, "as_dict"):
+                    effect["usage"] = usage.as_dict()
+                self._emit(Event("effect.succeeded", effect))
                 state.facts.update(result)
                 state.attempts = 0
                 if decision.action == "implement":
