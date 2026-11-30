@@ -83,6 +83,7 @@ class AsyncAgentRuntime:
                 repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
                 await self._emit(Event("run.repair_requested", {"attempt": state.attempts,
                                                                   "reason": type(exc).__name__, "action": repair.name}))
+                self.healer.apply(repair, state.facts)
                 if repair.name == "stop":
                     break
         await self._emit(Event("run.completed", {"completed": state.completed, "attempts": state.attempts}))

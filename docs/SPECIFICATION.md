@@ -95,6 +95,7 @@ The runtime must support replay.
 69. The built-in Rego fixture SHALL use the runtime policy version when strict gating is enabled.
 70. Offline learning SHALL correlate decisions and outcomes by run identity.
 71. Capability discovery SHALL report the built-in SWRL, ODRL, and PROV-O subsets.
+72. The built-in `reduce_context` repair SHALL deterministically reduce context before retry.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

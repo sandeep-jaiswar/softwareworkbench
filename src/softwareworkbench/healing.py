@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 
 KNOWN_REPAIRS = frozenset({"retry", "reduce_context", "switch_provider", "stop"})
@@ -35,4 +36,16 @@ class SelfHealer:
         if action.name not in KNOWN_REPAIRS:
             raise ValueError(f"unknown repair action: {action.name}")
         return action
+
+    @staticmethod
+    def apply(action: RepairAction, facts: dict[str, Any]) -> dict[str, Any]:
+        """Apply the only stateful built-in repair with deterministic bounds."""
+        if action.name != "reduce_context" or "context" not in facts:
+            return facts
+        context = facts["context"]
+        if isinstance(context, str):
+            facts["context"] = context[:max(1, len(context) // 2)]
+        elif isinstance(context, list):
+            facts["context"] = context[:max(1, len(context) // 2)]
+        return facts
 

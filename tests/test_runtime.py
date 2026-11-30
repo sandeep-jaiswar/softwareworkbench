@@ -42,6 +42,22 @@ def test_provider_failure_is_bounded_and_recorded_as_repair():
     assert runtime.log.all()[-2].payload["action"] == "stop"
 
 
+def test_reduce_context_repair_changes_next_attempt_input():
+    seen = []
+
+    class BrokenOnce:
+        def implement(self, decision):
+            seen.append(decision.arguments.get("facts", {}).get("context"))
+            if len(seen) == 1:
+                raise ValueError("context too large")
+            return {"answer": "done"}
+
+    runtime = AgentRuntime(BrokenOnce())
+    state = runtime.run("goal", initial_facts={"context": [1, 2, 3, 4]})
+    assert state.completed
+    assert seen == [[1, 2, 3, 4], [1, 2]]
+
+
 def test_jsonl_log_reloads_and_verifies_integrity(tmp_path):
     path = tmp_path / "events.jsonl"
     log = JsonlEventLog(path)

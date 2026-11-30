@@ -169,6 +169,7 @@ class AgentRuntime:
                     "reason": type(exc).__name__,
                     "action": repair.name,
                 }))
+                self.healer.apply(repair, state.facts)
                 if repair.name == "stop":
                     break
         self._emit(Event("run.completed", {"completed": state.completed, "attempts": state.attempts}))

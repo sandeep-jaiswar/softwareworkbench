@@ -25,6 +25,13 @@ def test_self_healer_only_returns_known_bounded_actions():
     assert healer.plan("RuntimeError", 2).name == "stop"
 
 
+def test_reduce_context_repair_is_deterministic_and_bounded():
+    healer = SelfHealer()
+    facts = {"context": [1, 2, 3, 4]}
+    healer.apply(healer.plan("ValueError", 1), facts)
+    assert facts["context"] == [1, 2]
+
+
 def test_rego_bundle_detects_policy_changes(tmp_path):
     policy = tmp_path / "policy.rego"
     policy.write_text("package test\n", encoding="utf-8")
