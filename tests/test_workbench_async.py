@@ -104,6 +104,25 @@ def test_workbench_async_semantic_tools_await_lifecycle_consumers():
     assert events == ["tool.called", "tool.succeeded"]
 
 
+def test_workbench_async_can_enforce_provider_result_contract():
+    import asyncio
+    from softwareworkbench.verification import ResultVerifier
+    from softwareworkbench.workbench import SoftwareWorkbench
+
+    class Provider:
+        def implement(self, decision):
+            return {"unexpected": True}
+
+    async def run():
+        workbench = SoftwareWorkbench(Provider(), result_verifier=ResultVerifier({"answer": str}))
+        state = await workbench.run_async("goal")
+        return state, workbench.log.all()
+
+    state, events = asyncio.run(run())
+    assert not state.completed
+    assert [event.kind for event in events].count("effect.failed") == 3
+
+
 def test_overlapping_async_runs_keep_tool_events_correlated():
     async def run():
         gate = asyncio.Event()

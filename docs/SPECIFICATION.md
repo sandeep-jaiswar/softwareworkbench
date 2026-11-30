@@ -200,6 +200,8 @@ The composition API SHALL provide a first-class subscription that publishes ever
 committed bus event through that CloudEvents boundary.
 CloudEvents received at the framework boundary SHALL verify the committed event
 ID against the event type, sequence, and content before acceptance.
+The composition API SHALL optionally apply result verification to the primary and
+declared fallback providers before effects change execution state.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.
 The run manifest includes an input fingerprint so different inputs cannot share a run identity.
 Replay and inspection select the latest run by default or an explicit run ID.

@@ -56,7 +56,13 @@ class AsyncVerifiedProvider:
         self.verifier = verifier
 
     async def implement(self, decision: Decision) -> dict[str, Any]:
-        result = self.provider.implement(decision)
+        implementation = self.provider.implement
+        if inspect.iscoroutinefunction(implementation) or inspect.iscoroutinefunction(
+                getattr(implementation, "__call__", None)):
+            result = implementation(decision)
+        else:
+            import asyncio
+            result = await asyncio.to_thread(implementation, decision)
         if inspect.isawaitable(result):
             result = await result
         self.last_usage = getattr(self.provider, "last_usage", None)

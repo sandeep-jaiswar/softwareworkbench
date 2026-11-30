@@ -26,6 +26,19 @@ def test_semantic_tools_use_the_registered_boundary():
     assert [event.kind for event in workbench.log.all()] == ["tool.called", "tool.succeeded"]
 
 
+def test_workbench_can_enforce_provider_result_contract():
+    from softwareworkbench.verification import ResultVerifier
+
+    class UnreliableProvider:
+        def implement(self, decision):
+            return {"unexpected": True}
+
+    workbench = SoftwareWorkbench(UnreliableProvider(), result_verifier=ResultVerifier({"answer": str}))
+    state = workbench.run("goal")
+    assert not state.completed
+    assert [event.kind for event in workbench.log.all()].count("effect.failed") == 3
+
+
 def test_workbench_binds_tool_events_to_its_log_and_bus():
     workbench = SoftwareWorkbench(Provider(), allowed_tools=("echo",))
     received = []

@@ -23,6 +23,7 @@ from .tools import ToolRegistry, ToolSpec
 from .inspection import RunInspector
 from .learning import DspyOfflineLearner, LearningDataset
 from .cloudevents import CloudEventPublisher
+from .verification import AsyncVerifiedProvider, ResultVerifier, VerifiedProvider
 from .specification import normalize_prompt
 from .semantic import SemanticToolchain
 from .capabilities import available as available_capabilities
@@ -38,7 +39,8 @@ class SoftwareWorkbench:
                  policy_version: str = "rego-v1", token_budget: TokenBudget | None = None,
                  allowed_tools: tuple[str, ...] = (), semantic: SemanticToolchain | None = None,
                  enforce_policy_version: bool = False, fallback_providers: tuple[Any, ...] = (),
-                 include_semantic_tools: bool = True) -> None:
+                 include_semantic_tools: bool = True,
+                 result_verifier: ResultVerifier | None = None) -> None:
         self.provider = provider
         self.engine = engine
         self.log = log or EventLog()
@@ -49,6 +51,7 @@ class SoftwareWorkbench:
         self.allowed_tools = allowed_tools
         self.enforce_policy_version = enforce_policy_version
         self.fallback_providers = tuple(fallback_providers)
+        self.result_verifier = result_verifier
         self.semantic = semantic or SemanticToolchain()
         self._run_context: ContextVar[str | None] = ContextVar(
             "softwareworkbench_run_id", default=None
@@ -183,11 +186,16 @@ class SoftwareWorkbench:
             tools=self.allowed_tools, inputs=facts).run_id
         self._last_run_id = run_id
         token = self._run_context.set(run_id)
-        runtime = AgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
+        provider = self.provider
+        fallbacks = self.fallback_providers
+        if self.result_verifier is not None:
+            provider = VerifiedProvider(provider, self.result_verifier)
+            fallbacks = tuple(VerifiedProvider(item, self.result_verifier) for item in fallbacks)
+        runtime = AgentRuntime(provider, engine=self.engine, log=self.log, bus=self.bus,
                                model_name=self.model_name, policy_version=self.policy_version,
                                token_budget=self.token_budget, tools=self.allowed_tools,
                                enforce_policy_version=self.enforce_policy_version,
-                               fallback_providers=self.fallback_providers)
+                               fallback_providers=fallbacks)
         try:
             return runtime.run(goal, initial_facts=facts)
         finally:
@@ -216,12 +224,17 @@ class SoftwareWorkbench:
             async_engine = AsyncOpaCliDecisionEngine(
                 self.engine.policy_file, self.engine.query, binary=self.engine.binary,
                 runner=self.engine.runner, expected_digest=self.engine.expected_digest)
-        runtime = AsyncAgentRuntime(self.provider, engine=async_engine, log=self.log, bus=self.bus,
+        provider = self.provider
+        fallbacks = self.fallback_providers
+        if self.result_verifier is not None:
+            provider = AsyncVerifiedProvider(provider, self.result_verifier)
+            fallbacks = tuple(AsyncVerifiedProvider(item, self.result_verifier) for item in fallbacks)
+        runtime = AsyncAgentRuntime(provider, engine=async_engine, log=self.log, bus=self.bus,
                                     model_name=self.model_name, policy_version=self.policy_version,
                                     token_budget=self.token_budget,
                                     enforce_policy_version=self.enforce_policy_version,
                                     tools=self.allowed_tools,
-                                    fallback_providers=self.fallback_providers)
+                                    fallback_providers=fallbacks)
         try:
             return await runtime.run(goal, initial_facts=facts)
         finally:

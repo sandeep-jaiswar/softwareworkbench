@@ -43,6 +43,8 @@ Application code can use `SoftwareWorkbench` to compose the provider, Rego engin
 event log, tools, MCP server, and replay support behind one framework API.
 Use `connect_cloud_events()` to attach a CloudEvents 1.0 sink to the committed
 event bus.
+Pass `result_verifier=ResultVerifier(...)` to enforce the provider result contract
+for the workbench and all declared fallback providers.
 
 Use `normalize_prompt()` to turn an unstructured request into a reviewable work
 specification before execution. The result includes deterministic review notes for
