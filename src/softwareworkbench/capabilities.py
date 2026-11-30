@@ -15,6 +15,10 @@ CAPABILITIES = {
     "swrl": "softwareworkbench.semantic_logic",
     "odrl": "softwareworkbench.semantic_logic",
     "prov-o": "softwareworkbench.semantic",
+    "opa-rego": "softwareworkbench.rego",
+    "qwen3": "softwareworkbench.qwen",
+    "mcp": "softwareworkbench.mcp",
+    "cloud-events": "softwareworkbench.cloudevents",
 }
 
 
