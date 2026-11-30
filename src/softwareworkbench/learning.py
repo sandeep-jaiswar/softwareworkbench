@@ -7,6 +7,8 @@ from hashlib import sha256
 from typing import Any, Callable
 import json
 from pathlib import Path
+import os
+import threading
 
 from .runtime import canonical
 from .runtime import Event
@@ -70,10 +72,13 @@ class LearningProposalStore:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
 
     def put(self, proposal: LearningProposal) -> None:
-        with self.path.open("a", encoding="utf-8") as stream:
+        with self._lock, self.path.open("a", encoding="utf-8") as stream:
             stream.write(canonical(proposal.record()) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
 
     def latest(self, proposal_id: str) -> LearningProposal:
         found = None

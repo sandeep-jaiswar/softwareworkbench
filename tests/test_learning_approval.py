@@ -29,3 +29,11 @@ def test_learning_approval_rejects_missing_evidence_when_required(tmp_path):
     store.put(item)
     with pytest.raises(ValueError, match="evidence"):
         store.approve(item.proposal_id, require_evidence=True)
+
+
+def test_learning_proposal_store_writes_durable_jsonl_record(tmp_path):
+    store = LearningProposalStore(tmp_path / "proposals.jsonl")
+    item = proposal([{"run": "durable"}])
+    store.put(item)
+    assert store.latest(item.proposal_id).status == "proposed"
+    assert len((tmp_path / "proposals.jsonl").read_text(encoding="utf-8").splitlines()) == 1
