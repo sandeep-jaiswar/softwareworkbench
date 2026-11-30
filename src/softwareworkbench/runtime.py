@@ -67,11 +67,11 @@ class ExecutionState:
 
 def state_input(state: ExecutionState) -> dict[str, Any]:
     """Return the explicit, JSON-compatible decision input shared by adapters."""
-    return {"goal": state.goal, "facts": state.facts, "attempts": state.attempts,
+    return {"goal": state.goal, "facts": deepcopy(state.facts), "attempts": state.attempts,
             "completed": state.completed,
             "token_budget": {"input": state.token_budget.input_tokens,
                              "output": state.token_budget.output_tokens},
-            "tools": list(state.tools)}
+            "tools": sorted(set(state.tools))}
 
 
 @dataclass(frozen=True)

@@ -198,3 +198,15 @@ def test_runtime_decision_state_contains_explicit_controls():
                  tools=("search", "echo")).run("goal")
     assert seen == [(TokenBudget(12, 5), ("echo", "search"))]
 
+
+def test_decision_input_projection_does_not_expose_live_facts():
+    class Engine:
+        def decide(self, state):
+            from softwareworkbench.runtime import state_input
+            projected = state_input(state)
+            projected["facts"]["mutated"] = True
+            return Decision("finish", {}, "Done.", "rego-v1")
+
+    state = AgentRuntime(Provider(), engine=Engine()).run("goal", initial_facts={"safe": True})
+    assert state.facts == {"safe": True}
+

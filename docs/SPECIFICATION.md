@@ -247,6 +247,8 @@ The configured maximum-attempts bound SHALL be an explicit input to fixture and
 OPA decision evaluation.
 Decision engines SHALL receive the configured token budget and authorized tool
 names as explicit JSON-compatible inputs.
+Decision adapters SHALL receive an isolated fact projection. They SHALL NOT
+mutate execution state through the decision input object.
 Run inspection SHALL expose the maximum-attempts bound from the manifest.
 Provider wrappers SHALL not change the model identity used to derive workbench
 run IDs or event correlation.
