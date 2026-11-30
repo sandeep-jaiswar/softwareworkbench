@@ -211,6 +211,22 @@ def test_runtime_decision_state_contains_policy_version():
     assert seen == ["rego-v9"]
 
 
+def test_decision_event_records_complete_policy_input():
+    from softwareworkbench.controls import TokenBudget
+
+    class Engine:
+        def decide(self, state):
+            return Decision("finish", {}, "Done.", "rego-v1")
+
+    runtime = AgentRuntime(Provider(), engine=Engine(), token_budget=TokenBudget(12, 5),
+                           tools=("search",))
+    runtime.run("goal")
+    recorded = runtime.log.all()[1].payload["state"]
+    assert recorded["token_budget"] == {"input": 12, "output": 5}
+    assert recorded["tools"] == ["search"]
+    assert recorded["policy_version"] == "rego-v1"
+
+
 def test_decision_input_projection_does_not_expose_live_facts():
     class Engine:
         def decide(self, state):

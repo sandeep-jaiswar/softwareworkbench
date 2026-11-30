@@ -9,7 +9,7 @@ from typing import Any
 from .controls import RunManifest, TokenBudget
 from .healing import SelfHealer
 from .runtime import (Decision, Event, EventLog, ExecutionState, canonical, provider_name,
-                      validate_decision)
+                      state_input, validate_decision)
 
 
 async def _maybe_await(value: Any) -> Any:
@@ -122,7 +122,7 @@ class AsyncAgentRuntime:
                 raise
             await self._emit(Event("decision.made", {
                 "decision": decision.__dict__,
-                "state": {"goal": state.goal, "facts": state.facts, "attempts": state.attempts},
+                "state": state_input(state),
             }))
             if decision.action == "finish":
                 state.completed = True

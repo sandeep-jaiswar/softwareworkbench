@@ -254,6 +254,7 @@ names as explicit JSON-compatible inputs.
 Decision engines SHALL receive the active policy version as an explicit input.
 Decision adapters SHALL receive an isolated fact projection. They SHALL NOT
 mutate execution state through the decision input object.
+Decision events SHALL record the same complete policy-input projection.
 Run inspection SHALL expose the maximum-attempts bound from the manifest.
 Provider wrappers SHALL not change the model identity used to derive workbench
 run IDs or event correlation.
