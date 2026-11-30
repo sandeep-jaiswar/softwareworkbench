@@ -87,6 +87,16 @@ def test_workbench_exposes_configured_semantic_toolchain():
         "request": "request",
         "policy": "request",
     }) is True
+    assert [event.kind for event in workbench.log.all()[-2:]] == ["tool.called", "tool.succeeded"]
+
+
+def test_semantic_tool_failures_are_committed():
+    workbench = SoftwareWorkbench(Provider())
+    try:
+        workbench.call_semantic_tool("unknown", {})
+    except ValueError:
+        pass
+    assert [event.kind for event in workbench.log.all()] == ["tool.called", "tool.failed"]
 
 
 def test_workbench_proposes_learning_from_committed_history(tmp_path):

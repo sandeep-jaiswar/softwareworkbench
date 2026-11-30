@@ -10,7 +10,7 @@ from .controls import RunManifest, TokenBudget, ToolPolicy
 from .events import (AsyncEventReplayDispatcher, AsyncInMemoryEventBus,
                      ExecutionReplayer, EventReplayDispatcher)
 from .mcp import McpServer
-from .runtime import AgentRuntime, DecisionEngine, EventLog, ImplementationProvider
+from .runtime import AgentRuntime, DecisionEngine, Event, EventLog, ImplementationProvider
 from .tools import ToolRegistry, ToolSpec
 from .inspection import RunInspector
 from .learning import DspyOfflineLearner, LearningDataset
@@ -182,7 +182,18 @@ class SoftwareWorkbench:
 
     def call_semantic_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         """Run one built-in semantic operation through the workbench boundary."""
-        return self.semantic.call(name, arguments)
+        self._record_tool_event(Event("tool.called", {"name": name, "semantic": True}))
+        try:
+            result = self.semantic.call(name, arguments)
+            self._record_tool_event(Event("tool.succeeded", {
+                "name": name, "semantic": True, "result_type": type(result).__name__,
+            }))
+            return result
+        except Exception as exc:
+            self._record_tool_event(Event("tool.failed", {
+                "name": name, "semantic": True, "error": type(exc).__name__,
+            }))
+            raise
 
     def capabilities(self) -> dict[str, bool]:
         return available_capabilities()

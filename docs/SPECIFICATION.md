@@ -179,6 +179,7 @@ The `LearningDataset` derives stable DSPy-compatible examples from event history
 The `SoftwareWorkbench` facade exposes the dataset from its committed event log.
 The facade exposes semantic validation, query, inference, authorization, and provenance operations.
 The facade exposes stable named semantic tool operations for Pydantic, SHACL, SPARQL, SWRL, ODRL, and PROV-O.
+Semantic tool calls emit the same committed lifecycle events as registered tools.
 The `FailoverProvider` supports ordered provider recovery for implementation effects.
 The runtime provides CloudEvents 1.0 conversion for committed events.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.
