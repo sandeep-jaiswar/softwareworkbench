@@ -51,7 +51,7 @@ python -m softwareworkbench capabilities
 Runtime controls can be loaded from [`examples/softwareworkbench.toml`](examples/softwareworkbench.toml)
 with `WorkbenchConfig.from_toml()` and `SoftwareWorkbench.from_config()`. The same
 configuration can select a durable JSONL event log and an OPA HTTP or CLI policy
-engine.
+engine, and can construct a local Qwen3-compatible provider without hosted credentials.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for component ownership,
 execution flow, invariants, and deployment profiles.

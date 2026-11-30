@@ -11,3 +11,7 @@ output = 1024
 
 [policy]
 engine = "fixture"
+
+[provider]
+kind = "qwen3"
+base_url = "http://127.0.0.1:8000"
