@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from .controls import RunManifest, TokenBudget, ToolPolicy
-from .events import (AsyncEventReplayDispatcher, ExecutionReplayer,
-                     EventReplayDispatcher, InMemoryEventBus)
+from .events import (AsyncEventReplayDispatcher, AsyncInMemoryEventBus,
+                     ExecutionReplayer, EventReplayDispatcher)
 from .mcp import McpServer
 from .runtime import AgentRuntime, DecisionEngine, EventLog, ImplementationProvider
 from .tools import ToolRegistry, ToolSpec
@@ -30,7 +30,7 @@ class SoftwareWorkbench:
         self.provider = provider
         self.engine = engine
         self.log = log or EventLog()
-        self.bus = InMemoryEventBus()
+        self.bus = AsyncInMemoryEventBus()
         self.model_name = model_name
         self.policy_version = policy_version
         self.token_budget = token_budget

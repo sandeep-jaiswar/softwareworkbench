@@ -25,3 +25,19 @@ def test_workbench_replays_events_to_async_consumers():
     count, received, events = asyncio.run(run())
     assert count == len(events)
     assert received == list(events)
+
+
+def test_workbench_async_run_awaits_async_bus_consumers():
+    async def run():
+        workbench = SoftwareWorkbench(Provider())
+        received = []
+
+        async def consumer(event):
+            received.append(event.kind)
+
+        workbench.bus.subscribe(consumer)
+        await workbench.run_async("goal")
+        return received
+
+    received = asyncio.run(run())
+    assert received[-1] == "run.completed"
