@@ -49,12 +49,12 @@ The runtime must support replay.
 26. The MCP boundary SHALL support a transport-neutral Streamable HTTP handler.
 27. The MCP boundary SHALL support JSON-RPC batches and omit notification responses.
 28. The framework SHALL provide one composition API for runtime, tools, MCP, and replay.
-28. The framework SHALL derive a run report from events without model calls.
-28. Offline learning SHALL derive examples from recorded decisions and outcomes.
+28a. The framework SHALL derive a run report from events without model calls.
+28b. Offline learning SHALL derive examples from recorded decisions and outcomes.
 29. Learning proposals SHALL contain hashes of their evidence.
 30. Learning proposal approval SHALL support minimum-metric and evidence gates.
 31. Provider failover SHALL use declared order and SHALL not change the decision.
-31. Committed events SHALL map to CloudEvents 1.0 without hidden nondeterministic fields.
+31a. Committed events SHALL map to CloudEvents 1.0 without hidden nondeterministic fields.
 32. A user request SHALL normalize into purpose, inputs, outputs, constraints, acceptance, and unknowns.
 33. The normalized specification SHALL be reviewable before execution.
 34. A run identity SHALL include a canonical fingerprint of its explicit input facts.
@@ -126,7 +126,7 @@ The runtime must support replay.
 100. The tool registry SHALL provide an async call boundary for awaitable handlers.
 101. Async tool lifecycle events SHALL await asynchronous event sinks before the call returns.
 102. MCP SHALL provide an async JSON-RPC boundary for awaitable tool handlers.
-47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
+103. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
 
