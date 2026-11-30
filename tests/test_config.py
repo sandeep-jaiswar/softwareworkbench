@@ -95,6 +95,7 @@ def test_reference_configuration_declares_local_provider():
     assert config.policy_engine == "fixture"
     assert config.event_log.endswith("var\\softwareworkbench-events.jsonl") or config.event_log.endswith(
         "var/softwareworkbench-events.jsonl")
+    assert config.odrl_policies["search"]["permission"][0]["arguments"]["allowed"] is True
 
 
 def test_toml_config_selects_opa_http_engine(tmp_path):

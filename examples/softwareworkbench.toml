@@ -15,3 +15,6 @@ engine = "fixture"
 [provider]
 kind = "qwen3"
 base_url = "http://127.0.0.1:8000"
+
+[odrl.policies.search]
+permission = [{tool = "search", arguments = {allowed = true}}]
