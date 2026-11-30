@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 import inspect
+import asyncio
 
 from .runtime import Decision
 from .controls import TokenBudget, estimate_tokens
@@ -52,7 +53,12 @@ class AsyncBudgetedProvider:
                                                       "arguments": decision.arguments}, sort_keys=True))
         if request_tokens > self.budget.input_tokens:
             raise TokenBudgetExceeded("input token budget exceeded")
-        result = self.provider.implement(decision)
+        implementation = self.provider.implement
+        if inspect.iscoroutinefunction(implementation) or inspect.iscoroutinefunction(
+                getattr(implementation, "__call__", None)):
+            result = implementation(decision)
+        else:
+            result = await asyncio.to_thread(implementation, decision)
         if inspect.isawaitable(result):
             result = await result
         self.last_usage = getattr(self.provider, "last_usage", None)
@@ -94,7 +100,12 @@ class AsyncFailoverProvider:
         errors: list[str] = []
         for provider in self.providers:
             try:
-                result = provider.implement(decision)
+                implementation = provider.implement
+                if inspect.iscoroutinefunction(implementation) or inspect.iscoroutinefunction(
+                        getattr(implementation, "__call__", None)):
+                    result = implementation(decision)
+                else:
+                    result = await asyncio.to_thread(implementation, decision)
                 if inspect.isawaitable(result):
                     result = await result
                 self.last_usage = getattr(provider, "last_usage", None)

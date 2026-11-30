@@ -1,7 +1,9 @@
 import pytest
 import asyncio
 
-from softwareworkbench.providers import AllProvidersFailed, AsyncFailoverProvider, FailoverProvider
+from softwareworkbench.controls import TokenBudget
+from softwareworkbench.providers import (AllProvidersFailed, AsyncBudgetedProvider,
+                                         AsyncFailoverProvider, FailoverProvider)
 from softwareworkbench.runtime import Decision
 from softwareworkbench.usage import Usage
 
@@ -43,3 +45,23 @@ def test_async_failover_awaits_in_declared_order():
     result = asyncio.run(AsyncFailoverProvider([AsyncBroken(), AsyncWorking()]).implement(
         Decision("implement", {}, "facts")))
     assert result == {"answer": "ok"}
+
+
+def test_async_provider_wrappers_offload_synchronous_implementations():
+    import threading
+
+    class SyncProvider:
+        def implement(self, decision):
+            return {"thread": threading.get_ident()}
+
+    async def run():
+        loop_thread = threading.get_ident()
+        budgeted = await AsyncBudgetedProvider(
+            SyncProvider(), TokenBudget(10, 10)).implement(Decision("implement", {}, "facts"))
+        failover = await AsyncFailoverProvider([SyncProvider()]).implement(
+            Decision("implement", {}, "facts"))
+        return loop_thread, budgeted["thread"], failover["thread"]
+
+    loop_thread, budgeted_thread, failover_thread = asyncio.run(run())
+    assert budgeted_thread != loop_thread
+    assert failover_thread != loop_thread
