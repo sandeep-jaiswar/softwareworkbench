@@ -20,6 +20,7 @@ def test_cloud_event_rejects_tampered_committed_content():
     event = Event("input", {"value": 1}).seal(1)
     document = to_cloudevent(event)
     document["data"]["value"] = 2
+    assert event.payload["value"] == 1
     with pytest.raises(ValueError, match="event ID"):
         from_cloudevent(document)
 

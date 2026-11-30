@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 import inspect
+from copy import deepcopy
 
 from .runtime import Event
 
@@ -12,7 +13,7 @@ def to_cloudevent(event: Event, *, source: str = "softwareworkbench") -> dict[st
     if not event.event_id:
         raise ValueError("event must be sealed before CloudEvents conversion")
     return {"specversion": "1.0", "id": event.event_id, "source": source,
-            "type": event.kind, "subject": str(event.sequence), "data": event.payload}
+            "type": event.kind, "subject": str(event.sequence), "data": deepcopy(event.payload)}
 
 
 def from_cloudevent(document: dict[str, Any]) -> Event:
