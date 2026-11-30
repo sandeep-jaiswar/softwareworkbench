@@ -39,6 +39,19 @@ def test_async_opa_http_engine_preserves_decision_contract():
     assert asyncio.run(run()).action == "finish"
 
 
+def test_async_opa_http_engine_supports_async_transport():
+    async def transport(url, body):
+        return json.dumps({"result": {"action": "finish", "arguments": {},
+                                      "rationale": "Done.", "policy_version": "rego-v1"}}).encode()
+
+    async def run():
+        engine = AsyncOpaHttpDecisionEngine("http://opa:8181", "softwareworkbench/decision",
+                                            transport=transport)
+        return await engine.decide(ExecutionState("x"))
+
+    assert asyncio.run(run()).action == "finish"
+
+
 def test_qwen_adapters_use_openai_compatible_contract():
     def transport(url, body):
         request = json.loads(body)

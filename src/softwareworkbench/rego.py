@@ -12,6 +12,7 @@ import asyncio
 import json
 import urllib.request
 import subprocess
+import inspect
 
 from .runtime import Decision, ExecutionState
 from .bundle import RegoBundle
@@ -102,10 +103,25 @@ class OpaCliDecisionEngine:
 class AsyncOpaHttpDecisionEngine:
     """Run the OPA HTTP adapter without blocking an async runtime."""
 
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        self.engine = OpaHttpDecisionEngine(*args, **kwargs)
+    def __init__(self, endpoint: str, policy_path: str, *,
+                 transport: Callable[[str, bytes], Any] | None = None) -> None:
+        self.endpoint = endpoint.rstrip("/")
+        self.policy_path = policy_path.strip("/")
+        self.transport = transport
+        self.engine = OpaHttpDecisionEngine(endpoint, policy_path, transport=transport)
 
     async def decide(self, state: ExecutionState) -> Decision:
+        if self.transport is not None and inspect.iscoroutinefunction(self.transport):
+            payload = json.dumps({"input": {"goal": state.goal, "facts": state.facts,
+                                              "attempts": state.attempts, "completed": state.completed}},
+                                 sort_keys=True).encode()
+            raw = self.transport(f"{self.endpoint}/v1/data/{self.policy_path}", payload)
+            if inspect.isawaitable(raw):
+                raw = await raw
+            response = json.loads(raw)
+            if not isinstance(response, dict) or not isinstance(response.get("result"), dict):
+                raise ValueError("OPA response must contain an object result")
+            return decision_from_result(response["result"])
         return await asyncio.to_thread(self.engine.decide, state)
 
 
