@@ -183,6 +183,7 @@ The facade exposes stable named semantic tool operations for Pydantic, SHACL, SP
 Semantic tool calls emit the same committed lifecycle events as registered tools.
 The asynchronous facade SHALL await semantic-tool lifecycle consumers.
 Synchronous semantic engines SHALL run outside the asynchronous event loop.
+Synchronous providers and decision engines SHALL run outside the asynchronous event loop.
 The `FailoverProvider` supports ordered provider recovery for implementation effects.
 The runtime provides CloudEvents 1.0 conversion for committed events.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.

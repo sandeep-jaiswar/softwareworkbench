@@ -70,6 +70,15 @@ def test_async_runtime_accepts_injected_decision_callable():
     assert state.facts == {"answer": "goal"}
 
 
+def test_async_runtime_offloads_synchronous_provider():
+    class SyncProvider:
+        def implement(self, decision):
+            return {"answer": "done"}
+
+    state = asyncio.run(AsyncAgentRuntime(SyncProvider()).run("goal"))
+    assert state.completed
+
+
 def test_async_runtime_rejects_both_decision_boundaries():
     with pytest.raises(ValueError):
         AsyncAgentRuntime(Provider(), engine=Engine(), decide=lambda _: None)

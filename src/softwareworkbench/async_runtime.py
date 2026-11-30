@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import asyncio
 from typing import Any
 
 from .controls import RunManifest, TokenBudget
@@ -14,6 +15,16 @@ async def _maybe_await(value: Any) -> Any:
     if inspect.isawaitable(value):
         return await value
     return value
+
+
+async def _invoke_nonblocking(callable_object: Any, *args: Any) -> Any:
+    """Invoke async callables directly and sync callables off the event loop."""
+    is_async = inspect.iscoroutinefunction(callable_object) or inspect.iscoroutinefunction(
+        getattr(callable_object, "__call__", None)
+    )
+    if is_async:
+        return await callable_object(*args)
+    return await asyncio.to_thread(callable_object, *args)
 
 
 class AsyncAgentRuntime:
@@ -66,7 +77,7 @@ class AsyncAgentRuntime:
                                                 "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
         while not state.completed and state.attempts < self.healer.max_attempts:
             try:
-                raw_decision = await _maybe_await(self._decide(state))
+                raw_decision = await _invoke_nonblocking(self._decide, state)
             except Exception as exc:
                 state.attempts += 1
                 await self._emit(Event("decision.failed", {"error": type(exc).__name__}))
@@ -114,7 +125,7 @@ class AsyncAgentRuntime:
                     break
                 continue
             try:
-                result = await _maybe_await(self.provider.implement(decision))
+                result = await _invoke_nonblocking(self.provider.implement, decision)
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)
