@@ -105,11 +105,19 @@ class LearningProposalStore:
 
     def put(self, proposal: LearningProposal) -> None:
         with self._lock, self.path.open("a", encoding="utf-8") as stream:
-            stream.write(canonical(proposal.record()) + "\n")
-            stream.flush()
-            os.fsync(stream.fileno())
+            self._append_unlocked(stream, proposal)
+
+    @staticmethod
+    def _append_unlocked(stream: Any, proposal: LearningProposal) -> None:
+        stream.write(canonical(proposal.record()) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
 
     def latest(self, proposal_id: str) -> LearningProposal:
+        with self._lock:
+            return self._latest_unlocked(proposal_id)
+
+    def _latest_unlocked(self, proposal_id: str) -> LearningProposal:
         found = None
         if self.path.exists():
             for line in self.path.read_text(encoding="utf-8").splitlines():
@@ -125,18 +133,20 @@ class LearningProposalStore:
 
     def approve(self, proposal_id: str, *, minimum_metric: float | None = None,
                 require_evidence: bool = False) -> LearningProposal:
-        proposal = self.latest(proposal_id)
-        if proposal.status != "proposed":
-            raise ValueError("only proposed learning artifacts can be approved")
-        if minimum_metric is not None and proposal.metric < minimum_metric:
-            raise ValueError("learning proposal metric is below approval threshold")
-        if require_evidence and not proposal.evidence:
-            raise ValueError("learning proposal requires evidence")
-        approved = LearningProposal(proposal.proposal_id, proposal.source_policy,
-                                    proposal.candidate_policy, proposal.metric,
-                                    proposal.evidence, "approved", proposal.dataset_version)
-        self.put(approved)
-        return approved
+        with self._lock:
+            proposal = self._latest_unlocked(proposal_id)
+            if proposal.status != "proposed":
+                raise ValueError("only proposed learning artifacts can be approved")
+            if minimum_metric is not None and proposal.metric < minimum_metric:
+                raise ValueError("learning proposal metric is below approval threshold")
+            if require_evidence and not proposal.evidence:
+                raise ValueError("learning proposal requires evidence")
+            approved = LearningProposal(proposal.proposal_id, proposal.source_policy,
+                                        proposal.candidate_policy, proposal.metric,
+                                        proposal.evidence, "approved", proposal.dataset_version)
+            with self.path.open("a", encoding="utf-8") as stream:
+                self._append_unlocked(stream, approved)
+            return approved
 
 
 class DspyOfflineLearner:

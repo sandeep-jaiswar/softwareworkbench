@@ -37,3 +37,22 @@ def test_learning_proposal_store_writes_durable_jsonl_record(tmp_path):
     store.put(item)
     assert store.latest(item.proposal_id).status == "proposed"
     assert len((tmp_path / "proposals.jsonl").read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_concurrent_approval_allows_only_one_transition(tmp_path):
+    import concurrent.futures
+
+    store = LearningProposalStore(tmp_path / "proposals.jsonl")
+    item = proposal([{"run": "concurrent"}])
+    store.put(item)
+
+    def approve():
+        try:
+            store.approve(item.proposal_id, minimum_metric=0.8, require_evidence=True)
+            return "approved"
+        except ValueError:
+            return "rejected"
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: approve(), range(2)))
+    assert sorted(results) == ["approved", "rejected"]
