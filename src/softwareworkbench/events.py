@@ -181,7 +181,8 @@ class ExecutionReplayer:
                         int(budget.get("input_tokens", 4096)),
                         int(budget.get("output_tokens", 1024))),
                     tools=tuple(manifest.get("tools", ())),
-                    policy_version=str(manifest.get("policy_version", "rego-v1")))
+                    policy_version=str(manifest.get("policy_version", "rego-v1")),
+                    max_attempts=int(manifest.get("max_attempts", 3)))
             elif state is None:
                 raise ValueError("event stream does not start with run.started")
             elif event.kind == "effect.succeeded":

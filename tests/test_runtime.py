@@ -213,6 +213,19 @@ def test_runtime_decision_state_contains_policy_version():
     assert seen == ["rego-v9"]
 
 
+def test_runtime_decision_state_contains_max_attempts():
+    seen = []
+
+    class Engine:
+        def decide(self, state):
+            seen.append(state.max_attempts)
+            return Decision("finish", {}, "Done.", "rego-v1")
+
+    from softwareworkbench.healing import SelfHealer
+    AgentRuntime(Provider(), engine=Engine(), healer=SelfHealer(7)).run("goal")
+    assert seen == [7]
+
+
 def test_decision_event_records_complete_policy_input():
     from softwareworkbench.controls import TokenBudget
 

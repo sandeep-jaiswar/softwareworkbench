@@ -64,6 +64,7 @@ class ExecutionState:
     token_budget: TokenBudget = field(default_factory=lambda: TokenBudget(4096, 1024))
     tools: tuple[str, ...] = ()
     policy_version: str = "rego-v1"
+    max_attempts: int = 3
 
 
 def state_input(state: ExecutionState) -> dict[str, Any]:
@@ -71,6 +72,7 @@ def state_input(state: ExecutionState) -> dict[str, Any]:
     return {"goal": state.goal, "facts": deepcopy(state.facts), "attempts": state.attempts,
             "completed": state.completed,
             "policy_version": state.policy_version,
+            "max_attempts": state.max_attempts,
             "token_budget": {"input": state.token_budget.input_tokens,
                              "output": state.token_budget.output_tokens},
             "tools": sorted(set(state.tools))}
@@ -186,7 +188,8 @@ class AgentRuntime:
 
     def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
         state = ExecutionState(goal, dict(initial_facts or {}), token_budget=self.token_budget,
-                               tools=self.tools, policy_version=self.policy_version)
+                               tools=self.tools, policy_version=self.policy_version,
+                               max_attempts=self.healer.max_attempts)
         manifest = RunManifest.create(goal, policy_version=self.policy_version, model=self.model_name,
                                       budget=self.token_budget, tools=self.tools, inputs=state.facts,
                                       max_attempts=self.healer.max_attempts)

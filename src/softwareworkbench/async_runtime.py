@@ -95,7 +95,8 @@ class AsyncAgentRuntime:
 
     async def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
         state = ExecutionState(goal, dict(initial_facts or {}), token_budget=self.token_budget,
-                               tools=self.tools, policy_version=self.policy_version)
+                               tools=self.tools, policy_version=self.policy_version,
+                               max_attempts=self.healer.max_attempts)
         manifest = RunManifest.create(goal, policy_version=self.policy_version, model=self.model_name,
                                       budget=self.token_budget, tools=self.tools, inputs=state.facts,
                                       max_attempts=self.healer.max_attempts)
