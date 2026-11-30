@@ -53,6 +53,41 @@ class McpServer:
             return responses or None
         return self.handle(message)
 
+    async def handle_async(self, request: dict[str, Any]) -> dict[str, Any] | None:
+        """Handle one JSON-RPC request while awaiting async tool handlers."""
+        if not isinstance(request, dict) or request.get("jsonrpc") != "2.0" or "method" not in request:
+            return self._error(None if not isinstance(request, dict) else request.get("id"), -32600, "Invalid Request")
+        request_id = request.get("id")
+        method = request["method"]
+        params = request.get("params", {})
+        if method == "server/discover":
+            result = {"serverInfo": {"name": self.name, "version": self.version},
+                      "capabilities": {"tools": {}}}
+        elif method == "tools/list":
+            result = {"tools": self.registry.list_tools()}
+        elif method == "tools/call":
+            try:
+                result = await self._call_async(params)
+            except (TypeError, ValueError):
+                return self._error(request_id, -32602, "Invalid params")
+        else:
+            return self._error(request_id, -32601, "Method not found")
+        if "id" not in request:
+            return None
+        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+    async def handle_message_async(self, message: dict[str, Any] | list[dict[str, Any]]) -> dict[str, Any] | list[dict[str, Any]] | None:
+        if isinstance(message, list):
+            if not message:
+                return self._error(None, -32600, "Invalid Request")
+            responses = []
+            for request in message:
+                response = await self.handle_async(request)
+                if response is not None:
+                    responses.append(response)
+            return responses or None
+        return await self.handle_async(message)
+
     def _call(self, params: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(params, dict):
             raise TypeError("tools/call params must be an object")
@@ -61,6 +96,19 @@ class McpServer:
         if not isinstance(name, str) or not isinstance(arguments, dict):
             raise TypeError("tools/call requires a name and object arguments")
         result = self.registry.call_tool(name, arguments)
+        if result.ok:
+            return {"content": [{"type": "text", "text": canonical(result.output)}],
+                    "structuredContent": result.output}
+        return {"content": [{"type": "text", "text": result.error or "tool failed"}], "isError": True}
+
+    async def _call_async(self, params: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(params, dict):
+            raise TypeError("tools/call params must be an object")
+        name = params.get("name")
+        arguments = params.get("arguments", {})
+        if not isinstance(name, str) or not isinstance(arguments, dict):
+            raise TypeError("tools/call requires a name and object arguments")
+        result = await self.registry.call_tool_async(name, arguments)
         if result.ok:
             return {"content": [{"type": "text", "text": canonical(result.output)}],
                     "structuredContent": result.output}

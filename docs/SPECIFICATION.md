@@ -125,6 +125,7 @@ The runtime must support replay.
 99. The workbench async facade SHALL await asynchronous bus consumers during execution.
 100. The tool registry SHALL provide an async call boundary for awaitable handlers.
 101. Async tool lifecycle events SHALL await asynchronous event sinks before the call returns.
+102. MCP SHALL provide an async JSON-RPC boundary for awaitable tool handlers.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

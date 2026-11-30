@@ -37,3 +37,23 @@ def test_mcp_rejects_invalid_tool_call_params():
     response = server().handle({"jsonrpc": "2.0", "id": 6, "method": "tools/call",
                                 "params": {"name": "echo", "arguments": []}})
     assert response["error"]["code"] == -32602
+import asyncio
+
+
+
+def test_mcp_async_handler_uses_async_json_rpc_boundary():
+    async def run():
+        registry = ToolRegistry(ToolPolicy(["echo"]))
+
+        async def echo(_):
+            return {"value": "ok"}
+
+        registry.register(ToolSpec("echo", "Echo", {
+            "type": "object", "properties": {}, "required": []
+        }, echo))
+        return await McpServer(registry).handle_async({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "echo", "arguments": {}}})
+
+    response = asyncio.run(run())
+    assert response["result"]["structuredContent"] == {"value": "ok"}
