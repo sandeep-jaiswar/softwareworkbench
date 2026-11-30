@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from typing import Any, Mapping
 
 from .runtime import canonical, Decision
@@ -43,6 +44,21 @@ class VerifiedProvider:
 
     def implement(self, decision: Decision) -> dict[str, Any]:
         result = self.provider.implement(decision)
+        self.last_usage = getattr(self.provider, "last_usage", None)
+        return self.verifier.verify(result)
+
+
+class AsyncVerifiedProvider:
+    """Await provider output before applying the result contract."""
+
+    def __init__(self, provider: Any, verifier: ResultVerifier) -> None:
+        self.provider = provider
+        self.verifier = verifier
+
+    async def implement(self, decision: Decision) -> dict[str, Any]:
+        result = self.provider.implement(decision)
+        if inspect.isawaitable(result):
+            result = await result
         self.last_usage = getattr(self.provider, "last_usage", None)
         return self.verifier.verify(result)
 

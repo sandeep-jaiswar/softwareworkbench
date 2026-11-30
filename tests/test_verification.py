@@ -1,8 +1,9 @@
 import pytest
+import asyncio
 
 from softwareworkbench.adapters import LangChainRunnableProvider, LangGraphProvider
 from softwareworkbench.runtime import Decision
-from softwareworkbench.verification import ResultVerifier, VerifiedProvider
+from softwareworkbench.verification import AsyncVerifiedProvider, ResultVerifier, VerifiedProvider
 from softwareworkbench.usage import Usage
 
 
@@ -31,3 +32,13 @@ def test_verified_provider_rejects_model_schema_drift():
 def test_result_verifier_does_not_treat_boolean_as_integer():
     with pytest.raises(TypeError, match="count"):
         ResultVerifier({"count": int}).verify({"count": True})
+
+
+def test_async_verified_provider_awaits_before_validation():
+    class AsyncRunnable:
+        async def implement(self, decision):
+            return {"answer": decision.arguments["value"]}
+
+    provider = AsyncVerifiedProvider(AsyncRunnable(), ResultVerifier({"answer": str}))
+    result = asyncio.run(provider.implement(Decision("implement", {"value": "ok"}, "verified")))
+    assert result == {"answer": "ok"}
