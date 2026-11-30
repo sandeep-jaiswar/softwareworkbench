@@ -124,6 +124,7 @@ The runtime must support replay.
 98. Policy repair decisions SHALL validate known actions and stop safely on unknown actions.
 99. The workbench async facade SHALL await asynchronous bus consumers during execution.
 100. The tool registry SHALL provide an async call boundary for awaitable handlers.
+101. Async tool lifecycle events SHALL await asynchronous event sinks before the call returns.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

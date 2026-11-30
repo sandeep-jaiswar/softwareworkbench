@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from .controls import RunManifest, TokenBudget, ToolPolicy
@@ -45,7 +46,12 @@ class SoftwareWorkbench:
         if self._active_run_id is not None and "run_id" not in event.payload:
             event = type(event)(event.kind, {**event.payload, "run_id": self._active_run_id})
         committed = self.log.append(event)
-        self.bus.publish(committed)
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            self.bus.publish(committed)
+            return None
+        return self.bus.publish_async(committed)
 
     @classmethod
     def from_config(cls, provider: ImplementationProvider, config: WorkbenchConfig,

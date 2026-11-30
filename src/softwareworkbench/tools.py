@@ -50,7 +50,19 @@ class ToolRegistry:
 
     def _emit(self, kind: str, payload: dict[str, Any]) -> None:
         if self.event_sink is not None:
-            self.event_sink(Event(kind, payload))
+            result = self.event_sink(Event(kind, payload))
+            if inspect.isawaitable(result):
+                try:
+                    import asyncio
+                    asyncio.get_running_loop().create_task(result)
+                except RuntimeError:
+                    result.close()
+
+    async def _emit_async(self, kind: str, payload: dict[str, Any]) -> None:
+        if self.event_sink is not None:
+            result = self.event_sink(Event(kind, payload))
+            if inspect.isawaitable(result):
+                await result
 
     def register(self, spec: ToolSpec) -> None:
         if not spec.name or spec.name in self._tools:
@@ -82,7 +94,7 @@ class ToolRegistry:
 
     async def call_tool_async(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         """Call a registered tool while awaiting an async handler when needed."""
-        self._emit("tool.called", {"name": name, "arguments": arguments})
+        await self._emit_async("tool.called", {"name": name, "arguments": arguments})
         try:
             self.policy.authorize(name)
             if name in self.odrl_policies:
@@ -96,11 +108,11 @@ class ToolRegistry:
                 output = await output
             canonical(output)
             result = ToolResult(name, True, output=output)
-            self._emit("tool.succeeded", result.as_dict())
+            await self._emit_async("tool.succeeded", result.as_dict())
             return result
         except Exception as exc:
             result = ToolResult(name, False, error=type(exc).__name__)
-            self._emit("tool.failed", result.as_dict())
+            await self._emit_async("tool.failed", result.as_dict())
             return result
 
     @staticmethod

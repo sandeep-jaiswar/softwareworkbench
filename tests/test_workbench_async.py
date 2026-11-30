@@ -46,6 +46,12 @@ def test_workbench_async_run_awaits_async_bus_consumers():
 def test_workbench_calls_async_tools_without_blocking():
     async def run():
         workbench = SoftwareWorkbench(Provider(), allowed_tools=("echo",))
+        events = []
+
+        async def consume(event):
+            events.append(event.kind)
+
+        workbench.bus.subscribe(consume)
 
         async def echo(_):
             return "ok"
@@ -54,6 +60,8 @@ def test_workbench_calls_async_tools_without_blocking():
         workbench.register_tool(ToolSpec("echo", "Echo", {
             "type": "object", "properties": {}, "required": []
         }, echo))
-        return await workbench.call_tool_async("echo", {})
+        return await workbench.call_tool_async("echo", {}), events
 
-    assert asyncio.run(run()).as_dict() == {"name": "echo", "ok": True, "output": "ok"}
+    result, events = asyncio.run(run())
+    assert result.as_dict() == {"name": "echo", "ok": True, "output": "ok"}
+    assert events == ["tool.called", "tool.succeeded"]
