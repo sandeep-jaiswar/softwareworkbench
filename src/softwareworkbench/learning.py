@@ -75,10 +75,15 @@ class LearningProposalStore:
             raise KeyError(proposal_id)
         return found
 
-    def approve(self, proposal_id: str) -> LearningProposal:
+    def approve(self, proposal_id: str, *, minimum_metric: float | None = None,
+                require_evidence: bool = False) -> LearningProposal:
         proposal = self.latest(proposal_id)
         if proposal.status != "proposed":
             raise ValueError("only proposed learning artifacts can be approved")
+        if minimum_metric is not None and proposal.metric < minimum_metric:
+            raise ValueError("learning proposal metric is below approval threshold")
+        if require_evidence and not proposal.evidence:
+            raise ValueError("learning proposal requires evidence")
         approved = LearningProposal(proposal.proposal_id, proposal.source_policy,
                                     proposal.candidate_policy, proposal.metric,
                                     proposal.evidence, "approved")

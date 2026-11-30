@@ -52,7 +52,8 @@ The runtime must support replay.
 28. The framework SHALL derive a run report from events without model calls.
 28. Offline learning SHALL derive examples from recorded decisions and outcomes.
 29. Learning proposals SHALL contain hashes of their evidence.
-30. Provider failover SHALL use declared order and SHALL not change the decision.
+30. Learning proposal approval SHALL support minimum-metric and evidence gates.
+31. Provider failover SHALL use declared order and SHALL not change the decision.
 31. Committed events SHALL map to CloudEvents 1.0 without hidden nondeterministic fields.
 32. A user request SHALL normalize into purpose, inputs, outputs, constraints, acceptance, and unknowns.
 33. The normalized specification SHALL be reviewable before execution.
