@@ -125,8 +125,11 @@ class McpServer:
         for line in reader:
             if not line.strip():
                 continue
-            request = json.loads(line)
-            response = self.handle_message(request)
+            try:
+                request = json.loads(line)
+                response = self.handle_message(request)
+            except json.JSONDecodeError:
+                response = self._error(None, -32700, "Parse error")
             if response is not None:
                 writer.write(canonical(response) + "\n")
                 writer.flush()
@@ -137,7 +140,10 @@ class McpServer:
         async for line in for_line:
             if not line.strip():
                 continue
-            response = await self.handle_message_async(json.loads(line))
+            try:
+                response = await self.handle_message_async(json.loads(line))
+            except json.JSONDecodeError:
+                response = self._error(None, -32700, "Parse error")
             if response is not None:
                 written = writer.write(canonical(response) + "\n")
                 if hasattr(written, "__await__"):
@@ -152,8 +158,13 @@ class McpServer:
             return 400, {"content-type": "application/json"}, json.dumps(
                 self._error(None, -32600, "MCP protocol version is required")).encode()
         try:
-            response = self.handle_message(json.loads(body))
-        except (TypeError, ValueError, json.JSONDecodeError):
+            message = json.loads(body)
+        except json.JSONDecodeError:
+            return 400, {"content-type": "application/json"}, json.dumps(
+                self._error(None, -32700, "Parse error")).encode()
+        try:
+            response = self.handle_message(message)
+        except (TypeError, ValueError):
             return 400, {"content-type": "application/json"}, json.dumps(
                 self._error(None, -32600, "Invalid JSON-RPC body")).encode()
         if response is None:
@@ -166,8 +177,13 @@ class McpServer:
             return 400, {"content-type": "application/json"}, json.dumps(
                 self._error(None, -32600, "MCP protocol version is required")).encode()
         try:
-            response = await self.handle_message_async(json.loads(body))
-        except (TypeError, ValueError, json.JSONDecodeError):
+            message = json.loads(body)
+        except json.JSONDecodeError:
+            return 400, {"content-type": "application/json"}, json.dumps(
+                self._error(None, -32700, "Parse error")).encode()
+        try:
+            response = await self.handle_message_async(message)
+        except (TypeError, ValueError):
             return 400, {"content-type": "application/json"}, json.dumps(
                 self._error(None, -32600, "Invalid JSON-RPC body")).encode()
         if response is None:

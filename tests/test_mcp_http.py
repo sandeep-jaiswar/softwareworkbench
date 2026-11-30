@@ -26,6 +26,12 @@ def test_mcp_http_rejects_missing_version_and_supports_notifications():
     assert status == 202 and body == b""
 
 
+def test_mcp_http_returns_json_parse_error_for_malformed_json():
+    status, _, body = server().handle_http(b"{", protocol_version="2026-07-28")
+    assert status == 400
+    assert json.loads(body)["error"]["code"] == -32700
+
+
 def test_mcp_async_http_supports_async_tool_handler():
     async def run():
         registry = ToolRegistry(ToolPolicy(["echo"]))

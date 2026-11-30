@@ -23,6 +23,14 @@ def test_stdio_transport_handles_requests_and_notifications():
     assert responses[0]["result"]["structuredContent"] == "ok"
 
 
+def test_stdio_transport_returns_parse_error_for_malformed_json():
+    server = McpServer(ToolRegistry())
+    reader = StringIO("{\n")
+    writer = StringIO()
+    server.serve_stdio(reader, writer)
+    assert json.loads(writer.getvalue())["error"]["code"] == -32700
+
+
 def test_async_stdio_transport_handles_requests_and_notifications():
     class Reader:
         def __aiter__(self):
