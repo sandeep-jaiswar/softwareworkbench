@@ -39,6 +39,12 @@ def test_mcp_rejects_invalid_tool_call_params():
     assert response["error"]["code"] == -32602
 
 
+def test_mcp_rejects_invalid_json_rpc_method_and_id_types():
+    mcp = server()
+    assert mcp.handle({"jsonrpc": "2.0", "id": True, "method": "tools/list"})["error"]["code"] == -32600
+    assert mcp.handle({"jsonrpc": "2.0", "id": 1, "method": ["tools/list"]})["error"]["code"] == -32600
+
+
 def test_mcp_rejects_schema_invalid_call_before_handler_execution():
     called = []
     registry = ToolRegistry(ToolPolicy(["echo"]))

@@ -24,7 +24,8 @@ class McpServer:
     def handle(self, request: dict[str, Any]) -> dict[str, Any] | None:
         if not isinstance(request, dict):
             return self._error(None, -32600, "Invalid Request")
-        if request.get("jsonrpc") != "2.0" or "method" not in request:
+        if (request.get("jsonrpc") != "2.0" or not isinstance(request.get("method"), str)
+                or ("id" in request and not self._valid_id(request["id"]))):
             return self._error(request.get("id"), -32600, "Invalid Request")
         request_id = request.get("id")
         method = request["method"]
@@ -55,7 +56,9 @@ class McpServer:
 
     async def handle_async(self, request: dict[str, Any]) -> dict[str, Any] | None:
         """Handle one JSON-RPC request while awaiting async tool handlers."""
-        if not isinstance(request, dict) or request.get("jsonrpc") != "2.0" or "method" not in request:
+        if (not isinstance(request, dict) or request.get("jsonrpc") != "2.0"
+                or not isinstance(request.get("method"), str)
+                or ("id" in request and not self._valid_id(request["id"]))):
             return self._error(None if not isinstance(request, dict) else request.get("id"), -32600, "Invalid Request")
         request_id = request.get("id")
         method = request["method"]
@@ -193,4 +196,9 @@ class McpServer:
     @staticmethod
     def _error(request_id: Any, code: int, message: str) -> dict[str, Any]:
         return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
+
+    @staticmethod
+    def _valid_id(request_id: Any) -> bool:
+        return request_id is None or (isinstance(request_id, (str, int))
+                                      and not isinstance(request_id, bool))
 
