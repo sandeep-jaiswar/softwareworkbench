@@ -103,6 +103,7 @@ The runtime must support replay.
 77. Result verification wrappers SHALL preserve provider-reported usage metadata.
 78. Result verification SHALL reject boolean values where an integer is required.
 79. Async result verification SHALL await provider output before schema validation.
+80. LangChain and LangGraph SHALL expose async runnable adapters through `ainvoke` when available.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

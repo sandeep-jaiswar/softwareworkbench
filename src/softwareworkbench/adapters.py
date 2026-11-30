@@ -8,6 +8,7 @@ SoftwareWorkbench provider contract.
 from __future__ import annotations
 
 from typing import Any, Callable
+import inspect
 
 from .runtime import Decision, ExecutionState
 from .rego import decision_from_result
@@ -50,6 +51,34 @@ class LangChainDecisionEngine:
 
 class LangGraphProvider(RunnableProvider):
     """Adapter for a compiled LangGraph graph with the standard ``invoke`` API."""
+
+
+class AsyncRunnableProvider:
+    """Adapt an object with ``ainvoke`` to the async implementation boundary."""
+
+    def __init__(self, runnable: Any, *, output_key: str = "result") -> None:
+        self.runnable = runnable
+        self.output_key = output_key
+
+    async def implement(self, decision: Decision) -> dict[str, Any]:
+        method = getattr(self.runnable, "ainvoke", None) or getattr(self.runnable, "invoke", None)
+        if method is None:
+            raise TypeError("runnable must provide ainvoke or invoke")
+        output = method({"action": decision.action, "arguments": decision.arguments})
+        if inspect.isawaitable(output):
+            output = await output
+        self.last_usage = getattr(self.runnable, "last_usage", None)
+        if isinstance(output, dict):
+            return output
+        return {self.output_key: output}
+
+
+class AsyncLangChainRunnableProvider(AsyncRunnableProvider):
+    """Named adapter for an async LangChain Runnable."""
+
+
+class AsyncLangGraphProvider(AsyncRunnableProvider):
+    """Named adapter for an async compiled LangGraph graph."""
 
 
 class LangGraphDecisionEngine:

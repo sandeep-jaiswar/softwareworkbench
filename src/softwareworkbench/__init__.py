@@ -9,7 +9,9 @@ from .learning import LearningDataset, LearningProposalStore
 from .events import AsyncInMemoryEventBus, EventReplayDispatcher, ExecutionReplayer, IdempotentConsumer, InMemoryEventBus, JsonlReceiptStore, ReceiptStore
 from .controls import ContextItem, ContextSelector, RunManifest, TokenBudget, ToolPolicy
 from .verification import AsyncVerifiedProvider, ResultVerifier, VerifiedProvider
-from .adapters import LangChainDecisionEngine, LangChainRunnableProvider, LangGraphDecisionEngine, LangGraphProvider
+from .adapters import (AsyncLangChainRunnableProvider, AsyncLangGraphProvider,
+                       LangChainDecisionEngine, LangChainRunnableProvider,
+                       LangGraphDecisionEngine, LangGraphProvider)
 from .tools import ToolRegistry, ToolResult, ToolSpec
 from .mcp import McpServer
 from .workbench import SoftwareWorkbench
@@ -31,7 +33,7 @@ __all__ = ["AgentRuntime", "Decision", "Event", "EventLog", "ExecutionState", "J
            "RepairAction", "SelfHealer", "LearningDataset", "LearningProposalStore"]
 __all__ += ["AsyncInMemoryEventBus", "EventReplayDispatcher", "ExecutionReplayer", "IdempotentConsumer", "InMemoryEventBus", "JsonlReceiptStore", "ReceiptStore"]
 __all__ += ["ContextItem", "ContextSelector", "RunManifest", "TokenBudget", "ToolPolicy"]
-__all__ += ["AsyncVerifiedProvider", "ResultVerifier", "VerifiedProvider", "LangChainDecisionEngine", "LangChainRunnableProvider", "LangGraphDecisionEngine", "LangGraphProvider"]
+__all__ += ["AsyncLangChainRunnableProvider", "AsyncLangGraphProvider", "AsyncVerifiedProvider", "ResultVerifier", "VerifiedProvider", "LangChainDecisionEngine", "LangChainRunnableProvider", "LangGraphDecisionEngine", "LangGraphProvider"]
 __all__ += ["ToolRegistry", "ToolResult", "ToolSpec"]
 __all__ += ["McpServer"]
 __all__ += ["SoftwareWorkbench"]
