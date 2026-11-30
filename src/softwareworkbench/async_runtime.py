@@ -24,7 +24,8 @@ async def _invoke_nonblocking(callable_object: Any, *args: Any) -> Any:
     )
     if is_async:
         return await callable_object(*args)
-    return await asyncio.to_thread(callable_object, *args)
+    result = await asyncio.to_thread(callable_object, *args)
+    return await _maybe_await(result)
 
 
 class AsyncAgentRuntime:

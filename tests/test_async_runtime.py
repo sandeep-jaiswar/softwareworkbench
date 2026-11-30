@@ -79,6 +79,17 @@ def test_async_runtime_offloads_synchronous_provider():
     assert state.completed
 
 
+def test_async_runtime_awaits_awaitable_returned_by_sync_adapter():
+    class HybridProvider:
+        def implement(self, decision):
+            async def result():
+                return {"answer": "done"}
+            return result()
+
+    state = asyncio.run(AsyncAgentRuntime(HybridProvider()).run("goal"))
+    assert state.completed
+
+
 def test_async_runtime_rejects_both_decision_boundaries():
     with pytest.raises(ValueError):
         AsyncAgentRuntime(Provider(), engine=Engine(), decide=lambda _: None)
