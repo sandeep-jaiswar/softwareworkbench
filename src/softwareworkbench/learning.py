@@ -15,12 +15,16 @@ from .runtime import Event
 class LearningDataset:
     """Build stable offline examples from decision/effect event pairs."""
 
-    def __init__(self, examples: tuple[dict[str, Any], ...]) -> None:
+    def __init__(self, examples: tuple[dict[str, Any], ...], *, version: str = "dataset-v1",
+                 source_event_ids: tuple[str, ...] = ()) -> None:
         self.examples = examples
+        self.version = version
+        self.source_event_ids = source_event_ids
 
     @classmethod
     def from_events(cls, events: list[Event] | tuple[Event, ...]) -> "LearningDataset":
         examples: list[dict[str, Any]] = []
+        source_event_ids: list[str] = []
         pending: dict[str, Any] | None = None
         for event in events:
             if event.kind == "decision.made":
@@ -29,8 +33,12 @@ class LearningDataset:
                 examples.append({"decision": pending, "outcome": event.kind,
                                  "result": event.payload.get("result"),
                                  "error": event.payload.get("error")})
+                source_event_ids.append(event.event_id or sha256(canonical(event.payload).encode()).hexdigest())
                 pending = None
-        return cls(tuple(examples))
+        version = "dataset-v1-" + sha256(canonical({
+            "source_event_ids": source_event_ids, "examples": examples,
+        }).encode()).hexdigest()
+        return cls(tuple(examples), version=version, source_event_ids=tuple(source_event_ids))
 
     def as_dspy_examples(self) -> list[dict[str, Any]]:
         return [dict(example) for example in self.examples]
@@ -44,11 +52,13 @@ class LearningProposal:
     metric: float
     evidence: tuple[str, ...]
     status: str = "proposed"
+    dataset_version: str = ""
 
     def record(self) -> dict[str, Any]:
         return {"proposal_id": self.proposal_id, "source_policy": self.source_policy,
                 "candidate_policy": self.candidate_policy, "metric": self.metric,
-                "evidence": list(self.evidence), "status": self.status}
+                "evidence": list(self.evidence), "status": self.status,
+                "dataset_version": self.dataset_version}
 
 
 class LearningProposalStore:
@@ -70,7 +80,8 @@ class LearningProposalStore:
                 if record["proposal_id"] == proposal_id:
                     found = LearningProposal(record["proposal_id"], record["source_policy"],
                                              record["candidate_policy"], record["metric"],
-                                             tuple(record["evidence"]), record["status"])
+                                             tuple(record["evidence"]), record["status"],
+                                             record.get("dataset_version", ""))
         if found is None:
             raise KeyError(proposal_id)
         return found
@@ -86,7 +97,7 @@ class LearningProposalStore:
             raise ValueError("learning proposal requires evidence")
         approved = LearningProposal(proposal.proposal_id, proposal.source_policy,
                                     proposal.candidate_policy, proposal.metric,
-                                    proposal.evidence, "approved")
+                                    proposal.evidence, "approved", proposal.dataset_version)
         self.put(approved)
         return approved
 
@@ -100,10 +111,14 @@ class DspyOfflineLearner:
 
     def propose(self, program: Any, trainset: list[Any], *, source_policy: str,
                 evidence: list[Any] | tuple[Any, ...] = ()) -> LearningProposal:
-        candidate = self.optimizer.compile(program, trainset=trainset)
+        dataset_version = getattr(trainset, "version", "")
+        examples = trainset.as_dspy_examples() if isinstance(trainset, LearningDataset) else trainset
+        candidate = self.optimizer.compile(program, trainset=examples)
         metric = float(self.evaluator(candidate))
-        candidate_policy = canonical({"program": repr(candidate), "metric": metric})
+        candidate_policy = canonical({"program": repr(candidate), "metric": metric,
+                                      "dataset_version": dataset_version})
         proposal_id = sha256(canonical({"source": source_policy, "candidate": candidate_policy}).encode()).hexdigest()
         evidence_ids = tuple(sha256(canonical(item).encode()).hexdigest() for item in evidence)
-        return LearningProposal(proposal_id, source_policy, candidate_policy, metric, evidence_ids)
+        return LearningProposal(proposal_id, source_policy, candidate_policy, metric, evidence_ids,
+                                dataset_version=dataset_version)
 

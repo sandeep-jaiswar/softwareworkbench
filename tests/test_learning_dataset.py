@@ -12,6 +12,8 @@ def test_learning_dataset_pairs_decisions_with_effect_outcomes():
     dataset = LearningDataset.from_events(events)
     assert [item["outcome"] for item in dataset.examples] == ["effect.succeeded", "effect.failed"]
     assert dataset.as_dspy_examples()[1]["error"] == "TimeoutError"
+    assert dataset.version.startswith("dataset-v1-")
+    assert len(dataset.source_event_ids) == 2
 
 
 def test_dspy_proposal_contains_hashed_evidence():
@@ -23,3 +25,17 @@ def test_dspy_proposal_contains_hashed_evidence():
         "program", [], source_policy="rego-v1", evidence=[{"run": "abc"}])
     assert len(proposal.evidence) == 1
     assert len(proposal.evidence[0]) == 64
+
+
+def test_dspy_proposal_records_dataset_version():
+    class Optimizer:
+        def compile(self, program, trainset):
+            return program
+
+    dataset = LearningDataset.from_events((
+        Event("decision.made", {"decision": {"action": "inspect"}}),
+        Event("effect.succeeded", {"result": {"facts": "seen"}}),
+    ))
+    proposal = DspyOfflineLearner(Optimizer(), evaluator=lambda _: 1.0).propose(
+        "program", dataset, source_policy="rego-v1")
+    assert proposal.dataset_version == dataset.version

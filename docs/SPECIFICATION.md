@@ -90,6 +90,8 @@ The runtime must support replay.
 64. Verified committed events SHALL be replayable to consumers without provider execution.
 65. The composition API SHALL bind tool lifecycle events to its committed event log and bus.
 66. Asynchronous execution SHALL include the same authorized tools and usage records as synchronous execution.
+67. Offline learning datasets SHALL expose a stable version derived from source events and examples.
+68. Learning proposals SHALL record the dataset version used by the DSPy optimizer.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
