@@ -1,7 +1,10 @@
 import json
+import asyncio
 
 from softwareworkbench.learning import DspyOfflineLearner
-from softwareworkbench.qwen import OpenAICompatibleProvider, SglangQwen3Provider, VllmQwen3Provider
+from softwareworkbench.qwen import (AsyncSglangQwen3Provider, AsyncVllmQwen3Provider,
+                                    OpenAICompatibleProvider, SglangQwen3Provider,
+                                    VllmQwen3Provider)
 from softwareworkbench.rego import OpaHttpDecisionEngine
 from softwareworkbench.runtime import Decision, ExecutionState
 
@@ -43,6 +46,19 @@ def test_generic_openai_compatible_provider_supports_other_models():
     result = OpenAICompatibleProvider("http://provider", "other-model", transport=transport).implement(
         Decision("implement", {}, "facts"))
     assert result == {"answer": "ok"}
+
+
+def test_async_qwen_adapters_support_async_transport():
+    async def transport(url, body):
+        return json.dumps({"choices": [{"message": {"content": '{"answer":"ok"}'}}]}).encode()
+
+    async def run():
+        decision = Decision("implement", {}, "facts")
+        vllm = AsyncVllmQwen3Provider("http://vllm", transport=transport)
+        sglang = AsyncSglangQwen3Provider("http://sglang", transport=transport)
+        return await vllm.implement(decision), await sglang.implement(decision)
+
+    assert asyncio.run(run()) == ({"answer": "ok"}, {"answer": "ok"})
 
 
 def test_dspy_learning_creates_a_proposal_without_deployment():

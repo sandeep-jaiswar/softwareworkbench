@@ -3,7 +3,10 @@
 from .runtime import AgentRuntime, Decision, Event, EventLog, ExecutionState
 from .storage import JsonlEventLog
 from .rego import OpaCliDecisionEngine, OpaHttpDecisionEngine, RegoFixtureEngine
-from .qwen import OpenAICompatibleProvider, Qwen3Provider, SglangQwen3Provider, VllmQwen3Provider
+from .qwen import (AsyncOpenAICompatibleProvider, AsyncQwen3Provider,
+                   AsyncSglangQwen3Provider, AsyncVllmQwen3Provider,
+                   OpenAICompatibleProvider, Qwen3Provider,
+                   SglangQwen3Provider, VllmQwen3Provider)
 from .healing import RepairAction, SelfHealer
 from .learning import LearningDataset, LearningProposalStore
 from .events import (AsyncEventReplayDispatcher, AsyncInMemoryEventBus, EventReplayDispatcher,
@@ -33,7 +36,7 @@ from .async_runtime import AsyncAgentRuntime
 from .redaction import redact
 
 __all__ = ["AgentRuntime", "Decision", "Event", "EventLog", "ExecutionState", "JsonlEventLog",
-           "OpaCliDecisionEngine", "OpaHttpDecisionEngine", "RegoFixtureEngine", "OpenAICompatibleProvider", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
+           "OpaCliDecisionEngine", "OpaHttpDecisionEngine", "RegoFixtureEngine", "AsyncOpenAICompatibleProvider", "AsyncQwen3Provider", "AsyncVllmQwen3Provider", "AsyncSglangQwen3Provider", "OpenAICompatibleProvider", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
            "RepairAction", "SelfHealer", "LearningDataset", "LearningProposalStore"]
 __all__ += ["AsyncEventReplayDispatcher", "AsyncInMemoryEventBus", "EventReplayDispatcher", "ExecutionReplayer", "IdempotentConsumer", "InMemoryEventBus", "JsonlReceiptStore", "ReceiptStore"]
 __all__ += ["ContextItem", "ContextSelector", "RunManifest", "TokenBudget", "ToolPolicy"]

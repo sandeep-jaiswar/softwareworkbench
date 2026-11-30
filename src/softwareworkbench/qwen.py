@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from typing import Any, Callable
+import asyncio
 import json
+import inspect
 import urllib.request
 
 from .runtime import Decision
@@ -55,4 +57,52 @@ class VllmQwen3Provider(Qwen3Provider):
 
 class SglangQwen3Provider(Qwen3Provider):
     """SGLang uses the same OpenAI-compatible endpoint contract."""
+
+
+class AsyncOpenAICompatibleProvider:
+    """Async OpenAI-compatible provider for non-blocking local model calls."""
+
+    def __init__(self, base_url: str, model: str, *, budget: TokenBudget | None = None,
+                 transport: Callable[[str, bytes], Any] | None = None) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.budget = budget or TokenBudget(4096, 1024)
+        self._default_transport = transport is None
+        self.transport = transport or OpenAICompatibleProvider._request
+
+    async def implement(self, decision: Decision) -> dict[str, Any]:
+        body = {"model": self.model, "temperature": 0, "max_tokens": self.budget.output_tokens, "messages": [
+            {"role": "system", "content": "Return a JSON object only. Do not add markdown."},
+            {"role": "user", "content": json.dumps({"action": decision.action,
+                                                        "arguments": decision.arguments}, sort_keys=True)},
+        ], "response_format": {"type": "json_object"}}
+        url = f"{self.base_url}/v1/chat/completions"
+        encoded = json.dumps(body, sort_keys=True).encode()
+        raw = await asyncio.to_thread(self.transport, url, encoded) if self._default_transport else self.transport(url, encoded)
+        if inspect.isawaitable(raw):
+            raw = await raw
+        response = json.loads(raw)
+        self.last_usage = usage_from_response(response)
+        try:
+            content = response["choices"][0]["message"]["content"]
+            result = json.loads(content) if isinstance(content, str) else content
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("OpenAI-compatible response is not valid structured output") from exc
+        if not isinstance(result, dict):
+            raise ValueError("Qwen3 output must be an object")
+        return result
+
+
+class AsyncQwen3Provider(AsyncOpenAICompatibleProvider):
+    def __init__(self, base_url: str, model: str = "Qwen/Qwen3-8B", *, budget: TokenBudget | None = None,
+                 transport: Callable[[str, bytes], Any] | None = None) -> None:
+        super().__init__(base_url, model, budget=budget, transport=transport)
+
+
+class AsyncVllmQwen3Provider(AsyncQwen3Provider):
+    """Async vLLM OpenAI-compatible Qwen3 adapter."""
+
+
+class AsyncSglangQwen3Provider(AsyncQwen3Provider):
+    """Async SGLang OpenAI-compatible Qwen3 adapter."""
 
