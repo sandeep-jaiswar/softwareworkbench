@@ -5,12 +5,18 @@ from __future__ import annotations
 from typing import Any
 
 
-SECRET_PARTS = ("api_key", "apikey", "access_token", "refresh_token", "password", "secret", "credential", "authorization")
+SECRET_PARTS = ("apikey", "accesstoken", "refreshtoken", "password", "secret",
+                "credential", "authorization", "bearer", "privatekey", "signingkey")
+
+
+def _secret_key(key: Any) -> bool:
+    normalized = "".join(character for character in str(key).lower() if character.isalnum())
+    return any(part in normalized for part in SECRET_PARTS)
 
 
 def redact(value: Any) -> Any:
     if isinstance(value, dict):
-        return {key: ("[REDACTED]" if any(part in key.lower() for part in SECRET_PARTS) else redact(item))
+        return {key: ("[REDACTED]" if _secret_key(key) else redact(item))
                 for key, item in value.items()}
     if isinstance(value, list):
         return [redact(item) for item in value]
