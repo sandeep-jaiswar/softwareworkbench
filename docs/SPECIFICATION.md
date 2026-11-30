@@ -72,6 +72,7 @@ The runtime must support replay.
 47. The framework SHALL provide an OpenAI Chat Completions implementation adapter.
 48. The framework SHALL provide a dependency-free CLI for capability checks and prompt normalization.
 49. Successful effects SHALL record input and output token usage when available.
+50. Run reports SHALL aggregate recorded input and output token usage.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
@@ -123,6 +124,7 @@ Receipt stores commit only after successful consumer handling and support JSONL 
 In-memory and JSONL event logs serialize concurrent appends.
 `BudgetedProvider` enforces approximate deterministic token limits around providers.
 `UsageTrackingProvider` records deterministic estimated usage in effect events.
+`RunReport` aggregates token usage for operator inspection.
 Package extras install LangChain, LangGraph, semantic engines, and DSPy.
 Capability discovery reports which optional engines are available.
 `WorkbenchConfig` loads model, policy, tools, and token budgets from TOML.

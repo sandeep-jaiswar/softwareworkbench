@@ -1,5 +1,6 @@
 from softwareworkbench.inspection import RunInspector
 from softwareworkbench.runtime import AgentRuntime, EventLog
+from softwareworkbench.usage import UsageTrackingProvider
 
 
 class Provider:
@@ -8,7 +9,7 @@ class Provider:
 
 
 def test_run_inspector_derives_awareness_from_events():
-    runtime = AgentRuntime(Provider(), log=EventLog(), model_name="Qwen3", policy_version="rego-v4")
+    runtime = AgentRuntime(UsageTrackingProvider(Provider()), log=EventLog(), model_name="Qwen3", policy_version="rego-v4")
     runtime.run("goal")
     report = RunInspector().inspect(runtime.log.all())
     assert report.goal == "goal"
@@ -17,3 +18,6 @@ def test_run_inspector_derives_awareness_from_events():
     assert report.decisions == ("inspect", "implement")
     assert report.effects_succeeded == 2
     assert report.completed is True
+    assert report.input_tokens > 0
+    assert report.output_tokens > 0
+    assert report.usage_estimated is True
