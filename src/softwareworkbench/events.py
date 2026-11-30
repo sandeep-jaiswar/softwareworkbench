@@ -95,12 +95,18 @@ class JsonlReceiptStore(ReceiptStore):
                 self._receipts.add((consumer, event_id))
 
     def commit(self, consumer: str, event_id: str) -> None:
-        super().commit(consumer, event_id)
-        with self.path.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps([consumer, event_id], separators=(",", ":")) + "\n")
-            stream.flush()
-            import os
-            os.fsync(stream.fileno())
+        key = (consumer, event_id)
+        with self._lock:
+            if key in self._receipts:
+                self._pending.discard(key)
+                return
+            with self.path.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps([consumer, event_id], separators=(",", ":")) + "\n")
+                stream.flush()
+                import os
+                os.fsync(stream.fileno())
+            self._pending.discard(key)
+            self._receipts.add(key)
 
 
 class IdempotentConsumer:

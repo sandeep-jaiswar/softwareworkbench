@@ -112,6 +112,7 @@ The runtime must support replay.
 86. Run inspection SHALL report decision-engine failures separately from effect failures.
 87. Async event replay SHALL verify committed events before publishing them to awaitable consumers.
 88. Async provider routing SHALL preserve declared failover order and token-budget enforcement.
+89. Durable receipt commits SHALL serialize the file write and remain idempotent on repeat.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

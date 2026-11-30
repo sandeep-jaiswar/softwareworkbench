@@ -31,3 +31,12 @@ def test_jsonl_receipts_survive_store_reload(tmp_path):
     called = []
     IdempotentConsumer("projection", called.append, receipts=second)(event)
     assert called == []
+
+
+def test_jsonl_receipt_commit_is_idempotent_on_repeat(tmp_path):
+    path = tmp_path / "receipts.jsonl"
+    store = JsonlReceiptStore(path)
+    assert store.claim("projection", "event-1")
+    store.commit("projection", "event-1")
+    store.commit("projection", "event-1")
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 1
