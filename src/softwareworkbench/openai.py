@@ -14,13 +14,18 @@ from .runtime import Decision
 from .usage import usage_from_response
 
 
+def _openai_base_url(base_url: str) -> str:
+    normalized = base_url.rstrip("/")
+    return normalized if normalized.lower().endswith("/v1") else normalized + "/v1"
+
+
 class OpenAIProvider:
     def __init__(self, api_key: str, model: str = "gpt-4o-mini", *,
                  base_url: str = "https://api.openai.com", budget: TokenBudget | None = None,
                  transport: Callable[[str, bytes, dict[str, str]], bytes] | None = None) -> None:
         self.api_key = api_key
         self.model = model
-        self.base_url = base_url.rstrip("/")
+        self.base_url = _openai_base_url(base_url)
         self.budget = budget or TokenBudget(4096, 1024)
         self.transport = transport or self._request
 
@@ -46,7 +51,7 @@ class OpenAIProvider:
                                                                 "arguments": decision.arguments}, sort_keys=True)},
                 ]}
         headers = {"content-type": "application/json", "authorization": f"Bearer {self.api_key}"}
-        return f"{self.base_url}/v1/chat/completions", json.dumps(body, sort_keys=True).encode(), headers
+        return f"{self.base_url}/chat/completions", json.dumps(body, sort_keys=True).encode(), headers
 
     def _decode(self, raw: bytes) -> dict[str, Any]:
         response = json.loads(raw)

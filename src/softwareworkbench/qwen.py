@@ -14,10 +14,16 @@ from .providers import TokenBudgetExceeded
 from .usage import usage_from_response
 
 
+def _openai_compatible_base_url(base_url: str) -> str:
+    """Accept either an endpoint host or an endpoint that already includes /v1."""
+    normalized = base_url.rstrip("/")
+    return normalized if normalized.lower().endswith("/v1") else normalized + "/v1"
+
+
 class OpenAICompatibleProvider:
     def __init__(self, base_url: str, model: str, *, budget: TokenBudget | None = None,
                  transport: Callable[[str, bytes], bytes] | None = None) -> None:
-        self.base_url = base_url.rstrip("/")
+        self.base_url = _openai_compatible_base_url(base_url)
         self.model = model
         self.budget = budget or TokenBudget(4096, 1024)
         self.transport = transport or self._request
@@ -36,7 +42,7 @@ class OpenAICompatibleProvider:
             {"role": "system", "content": "Return a JSON object only. Do not add markdown."},
             {"role": "user", "content": json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)},
         ], "response_format": {"type": "json_object"}}
-        raw = self.transport(f"{self.base_url}/v1/chat/completions", json.dumps(body, sort_keys=True).encode())
+        raw = self.transport(f"{self.base_url}/chat/completions", json.dumps(body, sort_keys=True).encode())
         response = json.loads(raw)
         self.last_usage = usage_from_response(response)
         if self.last_usage is not None and (self.last_usage.input_tokens > self.budget.input_tokens or
@@ -73,7 +79,7 @@ class AsyncOpenAICompatibleProvider:
 
     def __init__(self, base_url: str, model: str, *, budget: TokenBudget | None = None,
                  transport: Callable[[str, bytes], Any] | None = None) -> None:
-        self.base_url = base_url.rstrip("/")
+        self.base_url = _openai_compatible_base_url(base_url)
         self.model = model
         self.budget = budget or TokenBudget(4096, 1024)
         self._default_transport = transport is None
@@ -88,7 +94,7 @@ class AsyncOpenAICompatibleProvider:
             {"role": "user", "content": json.dumps({"action": decision.action,
                                                         "arguments": decision.arguments}, sort_keys=True)},
         ], "response_format": {"type": "json_object"}}
-        url = f"{self.base_url}/v1/chat/completions"
+        url = f"{self.base_url}/chat/completions"
         encoded = json.dumps(body, sort_keys=True).encode()
         raw = await asyncio.to_thread(self.transport, url, encoded) if self._default_transport else self.transport(url, encoded)
         if inspect.isawaitable(raw):

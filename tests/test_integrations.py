@@ -90,6 +90,21 @@ def test_generic_openai_compatible_provider_supports_other_models():
     assert result == {"answer": "ok"}
 
 
+def test_openai_compatible_adapters_accept_base_url_with_v1_suffix():
+    calls = []
+
+    def transport(url, body):
+        calls.append(url)
+        return json.dumps({"choices": [{"message": {"content": '{"answer":"ok"}'}}]}).encode()
+
+    decision = Decision("implement", {}, "facts")
+    assert VllmQwen3Provider("http://vllm/v1", transport=transport).implement(decision) == {"answer": "ok"}
+    assert OpenAICompatibleProvider("http://provider/v1", "other-model", transport=transport).implement(decision) == {
+        "answer": "ok"
+    }
+    assert calls == ["http://vllm/v1/chat/completions", "http://provider/v1/chat/completions"]
+
+
 def test_async_qwen_adapters_support_async_transport():
     async def transport(url, body):
         return json.dumps({"choices": [{"message": {"content": '{"answer":"ok"}'}}]}).encode()
