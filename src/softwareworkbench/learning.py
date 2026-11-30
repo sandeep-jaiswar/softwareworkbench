@@ -83,7 +83,15 @@ class LearningDataset:
             import dspy
         except ImportError:
             return examples
-        return [dspy.Example(**example) for example in examples]
+        native_examples = []
+        for example in examples:
+            item = dspy.Example(**example)
+            input_fields = ["decision"]
+            if "state" in example:
+                input_fields.append("state")
+            with_inputs = getattr(item, "with_inputs", None)
+            native_examples.append(with_inputs(*input_fields) if callable(with_inputs) else item)
+        return native_examples
 
 
 @dataclass(frozen=True)

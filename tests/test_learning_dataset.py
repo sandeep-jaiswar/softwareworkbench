@@ -26,6 +26,28 @@ def test_learning_dataset_dependency_free_examples_are_plain_mappings():
     assert examples[0]["outcome"] == "effect.succeeded"
 
 
+def test_learning_dataset_can_build_native_dspy_examples_without_required_dependency(monkeypatch):
+    class Example:
+        def __init__(self, **values):
+            self.values = values
+            self.inputs = ()
+
+        def with_inputs(self, *fields):
+            self.inputs = fields
+            return self
+
+    import sys
+    import types
+    monkeypatch.setitem(sys.modules, "dspy", types.SimpleNamespace(Example=Example))
+    dataset = LearningDataset.from_events((
+        Event("decision.made", {"run_id": "r", "decision": {"action": "inspect"},
+                                 "state": {"facts": {}}}),
+        Event("effect.succeeded", {"run_id": "r", "result": {"facts": "seen"}}),
+    ))
+    example = dataset.as_dspy_examples(native=True)[0]
+    assert example.inputs == ("decision", "state")
+
+
 def test_dspy_proposal_contains_hashed_evidence():
     class Optimizer:
         def compile(self, program, trainset):
