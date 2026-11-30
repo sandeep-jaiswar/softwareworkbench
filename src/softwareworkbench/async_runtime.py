@@ -8,7 +8,8 @@ from typing import Any
 
 from .controls import RunManifest, TokenBudget
 from .healing import SelfHealer
-from .runtime import Decision, Event, EventLog, ExecutionState, canonical, provider_name, validate_decision
+from .runtime import (Decision, Event, EventLog, ExecutionState, canonical, provider_name,
+                      validate_decision)
 
 
 async def _maybe_await(value: Any) -> Any:
@@ -87,7 +88,8 @@ class AsyncAgentRuntime:
             await _maybe_await(publish(committed))
 
     async def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
-        state = ExecutionState(goal, dict(initial_facts or {}))
+        state = ExecutionState(goal, dict(initial_facts or {}), token_budget=self.token_budget,
+                               tools=self.tools)
         manifest = RunManifest.create(goal, policy_version=self.policy_version, model=self.model_name,
                                       budget=self.token_budget, tools=self.tools, inputs=state.facts,
                                       max_attempts=self.healer.max_attempts)

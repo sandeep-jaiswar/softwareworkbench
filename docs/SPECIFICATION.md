@@ -241,6 +241,8 @@ The run manifest and run identity SHALL include the configured maximum-attempts
 bound.
 The configured maximum-attempts bound SHALL be an explicit input to fixture and
 OPA decision evaluation.
+Decision engines SHALL receive the configured token budget and authorized tool
+names as explicit JSON-compatible inputs.
 Run inspection SHALL expose the maximum-attempts bound from the manifest.
 Provider wrappers SHALL not change the model identity used to derive workbench
 run IDs or event correlation.

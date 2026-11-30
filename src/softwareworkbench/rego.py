@@ -14,7 +14,7 @@ import urllib.request
 import subprocess
 import inspect
 
-from .runtime import Decision, ExecutionState
+from .runtime import Decision, ExecutionState, state_input
 from .bundle import RegoBundle
 
 
@@ -71,9 +71,9 @@ class OpaHttpDecisionEngine:
             return response.read()
 
     def decide(self, state: ExecutionState) -> Decision:
-        payload = json.dumps({"input": {"goal": state.goal, "facts": state.facts,
-                                          "attempts": state.attempts, "completed": state.completed,
-                                          "max_attempts": self.max_attempts}},
+        decision_input = state_input(state)
+        decision_input["max_attempts"] = self.max_attempts
+        payload = json.dumps({"input": decision_input},
                              sort_keys=True).encode()
         raw = self.transport(f"{self.endpoint}/v1/data/{self.policy_path}", payload)
         response = json.loads(raw)
@@ -100,9 +100,8 @@ class OpaCliDecisionEngine:
     def decide(self, state: ExecutionState) -> Decision:
         if self.expected_digest is not None:
             RegoBundle(self.policy_file).verify(self.expected_digest)
-        input_data = {"goal": state.goal, "facts": state.facts,
-                      "attempts": state.attempts, "completed": state.completed,
-                      "max_attempts": self.max_attempts}
+        input_data = state_input(state)
+        input_data["max_attempts"] = self.max_attempts
         completed = self.runner([self.binary, "eval", "--format=json", "--data", self.policy_file,
                                  "--stdin-input", self.query], input=json.dumps(input_data),
                                 capture_output=True, text=True, check=True)
@@ -131,9 +130,9 @@ class AsyncOpaHttpDecisionEngine:
             inspect.iscoroutinefunction(getattr(self.transport, "__call__", None))
         )
         if is_async_transport:
-            payload = json.dumps({"input": {"goal": state.goal, "facts": state.facts,
-                                              "attempts": state.attempts, "completed": state.completed,
-                                              "max_attempts": self.engine.max_attempts}},
+            decision_input = state_input(state)
+            decision_input["max_attempts"] = self.engine.max_attempts
+            payload = json.dumps({"input": decision_input},
                                  sort_keys=True).encode()
             raw = self.transport(f"{self.endpoint}/v1/data/{self.policy_path}", payload)
             if inspect.isawaitable(raw):

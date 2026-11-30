@@ -184,3 +184,17 @@ def test_runtime_tool_decision_uses_registered_executor_before_provider():
     assert calls == [("echo", {"x": 1})]
     assert runtime.log.all()[2].payload["provider"] == "tool-registry"
 
+
+def test_runtime_decision_state_contains_explicit_controls():
+    from softwareworkbench.controls import TokenBudget
+    seen = []
+
+    class Engine:
+        def decide(self, state):
+            seen.append((state.token_budget, state.tools))
+            return Decision("finish", {}, "Done.", "rego-v1")
+
+    AgentRuntime(Provider(), engine=Engine(), token_budget=TokenBudget(12, 5),
+                 tools=("search", "echo")).run("goal")
+    assert seen == [(TokenBudget(12, 5), ("echo", "search"))]
+

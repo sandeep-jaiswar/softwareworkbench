@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any, Callable
 import inspect
 
-from .runtime import Decision, ExecutionState
+from .runtime import Decision, ExecutionState, state_input
 from .rego import decision_from_result
 
 
@@ -40,8 +40,7 @@ class LangChainDecisionEngine:
         self.runnable = runnable
 
     def decide(self, state: ExecutionState) -> Decision:
-        output = self.runnable.invoke({"goal": state.goal, "facts": state.facts,
-                                       "attempts": state.attempts, "completed": state.completed})
+        output = self.runnable.invoke(state_input(state))
         if isinstance(output, dict) and isinstance(output.get("decision"), dict):
             output = output["decision"]
         if not isinstance(output, dict):
@@ -88,8 +87,7 @@ class LangGraphDecisionEngine:
         self.graph = graph
 
     def decide(self, state: ExecutionState) -> Decision:
-        output = self.graph.invoke({"goal": state.goal, "facts": state.facts,
-                                    "attempts": state.attempts, "completed": state.completed})
+        output = self.graph.invoke(state_input(state))
         if isinstance(output, dict) and isinstance(output.get("decision"), dict):
             output = output["decision"]
         if not isinstance(output, dict):
@@ -107,8 +105,7 @@ class AsyncLangChainDecisionEngine:
         method = getattr(self.runnable, "ainvoke", None) or getattr(self.runnable, "invoke", None)
         if method is None:
             raise TypeError("runnable must provide ainvoke or invoke")
-        output = method({"goal": state.goal, "facts": state.facts,
-                         "attempts": state.attempts, "completed": state.completed})
+        output = method(state_input(state))
         if inspect.isawaitable(output):
             output = await output
         if isinstance(output, dict) and isinstance(output.get("decision"), dict):
