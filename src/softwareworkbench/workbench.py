@@ -205,7 +205,7 @@ class SoftwareWorkbench:
         run_id = RunManifest.create(
             goal, policy_version=self.policy_version,
             model=self.model_name or type(self.provider).__name__, budget=budget,
-            tools=self.allowed_tools, inputs=facts).run_id
+            tools=self.allowed_tools, inputs=facts, max_attempts=self.max_attempts).run_id
         self._last_run_id = run_id
         token = self._run_context.set(run_id)
         provider = self.provider
@@ -252,7 +252,7 @@ class SoftwareWorkbench:
         run_id = RunManifest.create(
             goal, policy_version=self.policy_version,
             model=self.model_name or type(self.provider).__name__, budget=budget,
-            tools=self.allowed_tools, inputs=facts).run_id
+            tools=self.allowed_tools, inputs=facts, max_attempts=self.max_attempts).run_id
         self._last_run_id = run_id
         token = self._run_context.set(run_id)
         async_engine = self.engine

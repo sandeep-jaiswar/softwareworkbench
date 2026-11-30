@@ -28,6 +28,14 @@ def test_run_manifest_is_deterministic_and_declares_controls():
                                               inputs={"different": True}).run_id
 
 
+def test_manifest_identity_includes_max_attempts():
+    first = RunManifest.create("goal", policy_version="rego-v1", model="Qwen3",
+                               budget=TokenBudget(10, 5), max_attempts=2)
+    second = RunManifest.create("goal", policy_version="rego-v1", model="Qwen3",
+                                budget=TokenBudget(10, 5), max_attempts=3)
+    assert first.run_id != second.run_id
+
+
 def test_runtime_manifest_uses_declared_deployment_controls():
     class Provider:
         def implement(self, decision):

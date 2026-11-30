@@ -72,7 +72,8 @@ class AsyncAgentRuntime:
     async def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
         state = ExecutionState(goal, dict(initial_facts or {}))
         manifest = RunManifest.create(goal, policy_version=self.policy_version, model=self.model_name,
-                                      budget=self.token_budget, tools=self.tools, inputs=state.facts)
+                                      budget=self.token_budget, tools=self.tools, inputs=state.facts,
+                                      max_attempts=self.healer.max_attempts)
         self._run_id = manifest.run_id
         await self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
                                                 "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))

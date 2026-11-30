@@ -62,18 +62,23 @@ class RunManifest:
     policy_version: str
     model: str
     budget: TokenBudget
+    max_attempts: int
     tools: tuple[str, ...]
     input_hash: str
 
     @classmethod
     def create(cls, goal: str, *, policy_version: str, model: str,
-               budget: TokenBudget, tools: Iterable[str] = (), inputs: object | None = None) -> "RunManifest":
+               budget: TokenBudget, tools: Iterable[str] = (), inputs: object | None = None,
+               max_attempts: int = 3) -> "RunManifest":
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be positive")
         normalized_tools = tuple(sorted(set(tools)))
         input_hash = sha256(canonical(inputs if inputs is not None else {}).encode()).hexdigest()
         identity = canonical({"goal": goal, "policy_version": policy_version,
                               "model": model, "input_tokens": budget.input_tokens,
                               "output_tokens": budget.output_tokens, "tools": normalized_tools,
-                              "input_hash": input_hash})
+                              "input_hash": input_hash, "max_attempts": max_attempts})
         run_id = sha256(identity.encode()).hexdigest()
-        return cls(run_id, goal, policy_version, model, budget, normalized_tools, input_hash)
+        return cls(run_id, goal, policy_version, model, budget, max_attempts,
+                   normalized_tools, input_hash)
 
