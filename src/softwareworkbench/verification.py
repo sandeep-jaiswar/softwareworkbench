@@ -29,7 +29,8 @@ class ResultVerifier:
             if extra:
                 raise ValueError(f"result has unexpected fields: {sorted(extra)}")
         for key, expected in self.schema.items():
-            if not isinstance(result[key], expected):
+            value = result[key]
+            if not isinstance(value, expected) or (expected is int and isinstance(value, bool)):
                 raise TypeError(f"result field {key!r} must be {expected.__name__}")
         canonical(result)
         return result

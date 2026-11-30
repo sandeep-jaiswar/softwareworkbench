@@ -26,3 +26,8 @@ def test_verified_provider_rejects_model_schema_drift():
     assert provider.last_usage.as_dict() == {"input_tokens": 2, "output_tokens": 1, "estimated": False}
     with pytest.raises(ValueError):
         ResultVerifier({"answer": str}).verify({"answer": "ok", "unexpected": 1})
+
+
+def test_result_verifier_does_not_treat_boolean_as_integer():
+    with pytest.raises(TypeError, match="count"):
+        ResultVerifier({"count": int}).verify({"count": True})
