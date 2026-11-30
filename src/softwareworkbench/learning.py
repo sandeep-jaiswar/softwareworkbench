@@ -74,8 +74,16 @@ class LearningDataset:
         }).encode()).hexdigest()
         return cls(tuple(examples), version=version, source_event_ids=tuple(source_event_ids))
 
-    def as_dspy_examples(self) -> list[dict[str, Any]]:
-        return [dict(example) for example in self.examples]
+    def as_dspy_examples(self, *, native: bool = False) -> list[Any]:
+        """Return stable mappings or native ``dspy.Example`` values when requested."""
+        examples = [dict(example) for example in self.examples]
+        if not native:
+            return examples
+        try:
+            import dspy
+        except ImportError:
+            return examples
+        return [dspy.Example(**example) for example in examples]
 
 
 @dataclass(frozen=True)
@@ -159,7 +167,16 @@ class DspyOfflineLearner:
     def propose(self, program: Any, trainset: list[Any], *, source_policy: str,
                 evidence: list[Any] | tuple[Any, ...] = ()) -> LearningProposal:
         dataset_version = getattr(trainset, "version", "")
-        examples = trainset.as_dspy_examples() if isinstance(trainset, LearningDataset) else trainset
+        if isinstance(trainset, LearningDataset):
+            native = False
+            try:
+                import dspy  # noqa: F401
+                native = self.optimizer.__class__.__module__.split(".", 1)[0] == "dspy"
+            except ImportError:
+                pass
+            examples = trainset.as_dspy_examples(native=native)
+        else:
+            examples = trainset
         candidate = self.optimizer.compile(program, trainset=examples)
         metric = float(self.evaluator(candidate))
         candidate_policy = canonical({"program": _stable_candidate(candidate), "metric": metric,

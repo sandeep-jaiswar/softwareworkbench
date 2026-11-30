@@ -188,6 +188,8 @@ The run report includes the ordered provider path used by successful and failed 
 The run report includes final facts reconstructed from committed successful effects.
 Inspection SHALL verify event sequence and content hashes before reporting a run.
 The `LearningDataset` derives stable DSPy-compatible examples from event history.
+When DSPy is installed and a DSPy optimizer is supplied, the learner passes native
+`dspy.Example` values. The dependency-free path passes plain mappings.
 Decision events include the committed goal, facts, and attempt count used to select the action.
 The `SoftwareWorkbench` facade exposes the dataset from its committed event log.
 The facade exposes semantic validation, query, inference, authorization, and provenance operations.

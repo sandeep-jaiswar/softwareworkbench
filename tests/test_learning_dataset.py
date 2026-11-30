@@ -16,6 +16,16 @@ def test_learning_dataset_pairs_decisions_with_effect_outcomes():
     assert len(dataset.source_event_ids) == 2
 
 
+def test_learning_dataset_dependency_free_examples_are_plain_mappings():
+    dataset = LearningDataset.from_events((
+        Event("decision.made", {"decision": {"action": "inspect"}}),
+        Event("effect.succeeded", {"result": {"facts": "seen"}}),
+    ))
+    examples = dataset.as_dspy_examples()
+    assert isinstance(examples[0], dict)
+    assert examples[0]["outcome"] == "effect.succeeded"
+
+
 def test_dspy_proposal_contains_hashed_evidence():
     class Optimizer:
         def compile(self, program, trainset):
