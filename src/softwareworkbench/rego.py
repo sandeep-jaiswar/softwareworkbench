@@ -111,7 +111,11 @@ class AsyncOpaHttpDecisionEngine:
         self.engine = OpaHttpDecisionEngine(endpoint, policy_path, transport=transport)
 
     async def decide(self, state: ExecutionState) -> Decision:
-        if self.transport is not None and inspect.iscoroutinefunction(self.transport):
+        is_async_transport = self.transport is not None and (
+            inspect.iscoroutinefunction(self.transport) or
+            inspect.iscoroutinefunction(getattr(self.transport, "__call__", None))
+        )
+        if is_async_transport:
             payload = json.dumps({"input": {"goal": state.goal, "facts": state.facts,
                                               "attempts": state.attempts, "completed": state.completed}},
                                  sort_keys=True).encode()
