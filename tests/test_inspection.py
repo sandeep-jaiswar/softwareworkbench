@@ -44,3 +44,17 @@ def test_run_inspector_counts_rejected_decisions():
     except ValueError:
         pass
     assert RunInspector().inspect(runtime.log.all()).decision_rejections == 1
+
+
+def test_run_inspector_reports_provider_path():
+    class Primary:
+        def implement(self, decision):
+            raise RuntimeError("unavailable")
+
+    class Fallback:
+        def implement(self, decision):
+            return {"facts": "seen"} if decision.action == "inspect" else {"answer": "done"}
+
+    runtime = AgentRuntime(Primary(), fallback_providers=(Fallback(),))
+    runtime.run("goal")
+    assert RunInspector().inspect(runtime.log.all()).providers == ("Primary", "Fallback")
