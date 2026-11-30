@@ -117,6 +117,7 @@ The runtime must support replay.
 91. The composition API SHALL create DSPy proposals from committed history with policy and evidence bindings.
 92. Event sealing SHALL redact secret fields independent of key casing or separator style.
 93. TOML configuration SHALL expose the strict policy-version enforcement gate.
+94. The composition API SHALL support replay and inspection by explicit run identity.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

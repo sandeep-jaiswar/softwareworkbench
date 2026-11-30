@@ -83,11 +83,11 @@ class SoftwareWorkbench:
     def call_tool(self, name: str, arguments: dict[str, Any]):
         return self.tools.call_tool(name, arguments)
 
-    def replay(self):
-        return ExecutionReplayer().replay(self.log.all())
+    def replay(self, *, run_id: str | None = None):
+        return ExecutionReplayer().replay(self.log.all(), run_id=run_id)
 
-    def inspect(self):
-        return RunInspector().inspect(self.log.all())
+    def inspect(self, *, run_id: str | None = None):
+        return RunInspector().inspect(self.log.all(), run_id=run_id)
 
     def learning_dataset(self) -> LearningDataset:
         return LearningDataset.from_events(self.log.all())

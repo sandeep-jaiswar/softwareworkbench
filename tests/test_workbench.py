@@ -55,3 +55,12 @@ def test_workbench_proposes_learning_from_committed_history():
     assert proposal.source_policy == "rego-v9"
     assert proposal.dataset_version.startswith("dataset-v1-")
     assert proposal.evidence
+
+
+def test_workbench_can_replay_and_inspect_an_explicit_run():
+    workbench = SoftwareWorkbench(Provider())
+    first = workbench.run("first")
+    first_id = workbench.log.all()[0].payload["run_id"]
+    workbench.run("second")
+    assert workbench.replay(run_id=first_id).goal == first.goal
+    assert workbench.inspect(run_id=first_id).goal == first.goal
