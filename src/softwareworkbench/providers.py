@@ -32,6 +32,7 @@ class BudgetedProvider:
         if request_tokens > self.budget.input_tokens:
             raise TokenBudgetExceeded("input token budget exceeded")
         result = self.provider.implement(decision)
+        self.last_usage = getattr(self.provider, "last_usage", None)
         output_tokens = estimate_tokens(json.dumps(result, sort_keys=True))
         if output_tokens > self.budget.output_tokens:
             raise TokenBudgetExceeded("output token budget exceeded")
@@ -50,7 +51,9 @@ class FailoverProvider:
         errors: list[str] = []
         for provider in self.providers:
             try:
-                return provider.implement(decision)
+                result = provider.implement(decision)
+                self.last_usage = getattr(provider, "last_usage", None)
+                return result
             except Exception as exc:
                 errors.append(type(exc).__name__)
         raise AllProvidersFailed(tuple(errors))
