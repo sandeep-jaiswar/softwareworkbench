@@ -1,0 +1,45 @@
+"""Anthropic Messages API implementation provider."""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+import json
+import urllib.request
+
+from .controls import TokenBudget
+from .runtime import Decision
+
+
+class AnthropicProvider:
+    def __init__(self, api_key: str, model: str = "claude-3-5-sonnet-latest", *,
+                 base_url: str = "https://api.anthropic.com", budget: TokenBudget | None = None,
+                 transport: Callable[[str, bytes, dict[str, str]], bytes] | None = None) -> None:
+        self.api_key = api_key
+        self.model = model
+        self.base_url = base_url.rstrip("/")
+        self.budget = budget or TokenBudget(4096, 1024)
+        self.transport = transport or self._request
+
+    @staticmethod
+    def _request(url: str, body: bytes, headers: dict[str, str]) -> bytes:
+        request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read()
+
+    def implement(self, decision: Decision) -> dict[str, Any]:
+        body = {"model": self.model, "max_tokens": self.budget.output_tokens, "temperature": 0,
+                "system": "Return one JSON object only. Do not add markdown.", "messages": [{
+                    "role": "user", "content": json.dumps({"action": decision.action,
+                                                                "arguments": decision.arguments}, sort_keys=True)}]}
+        headers = {"content-type": "application/json", "x-api-key": self.api_key,
+                   "anthropic-version": "2023-06-01"}
+        raw = self.transport(f"{self.base_url}/v1/messages", json.dumps(body, sort_keys=True).encode(), headers)
+        try:
+            content = json.loads(raw)["content"][0]["text"]
+            result = json.loads(content) if isinstance(content, str) else content
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("Anthropic response is not valid structured output") from exc
+        if not isinstance(result, dict):
+            raise ValueError("Anthropic output must be an object")
+        return result
+

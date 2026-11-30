@@ -20,6 +20,7 @@ from .specification import WorkSpecification, normalize_prompt
 from .semantic import ProvenanceRecord, SemanticToolchain
 from .capabilities import available as available_capabilities, require as require_capabilities
 from .config import WorkbenchConfig
+from .anthropic import AnthropicProvider
 
 __all__ = ["AgentRuntime", "Decision", "Event", "EventLog", "ExecutionState", "JsonlEventLog",
            "OpaCliDecisionEngine", "OpaHttpDecisionEngine", "RegoFixtureEngine", "OpenAICompatibleProvider", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
@@ -37,4 +38,5 @@ __all__ += ["WorkSpecification", "normalize_prompt"]
 __all__ += ["ProvenanceRecord", "SemanticToolchain"]
 __all__ += ["available_capabilities", "require_capabilities"]
 __all__ += ["WorkbenchConfig"]
+__all__ += ["AnthropicProvider"]
 
