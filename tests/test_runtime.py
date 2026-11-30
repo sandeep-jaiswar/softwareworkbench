@@ -199,6 +199,18 @@ def test_runtime_decision_state_contains_explicit_controls():
     assert seen == [(TokenBudget(12, 5), ("echo", "search"))]
 
 
+def test_runtime_decision_state_contains_policy_version():
+    seen = []
+
+    class Engine:
+        def decide(self, state):
+            seen.append(state.policy_version)
+            return Decision("finish", {}, "Done.", "rego-v9")
+
+    AgentRuntime(Provider(), engine=Engine(), policy_version="rego-v9").run("goal")
+    assert seen == ["rego-v9"]
+
+
 def test_decision_input_projection_does_not_expose_live_facts():
     class Engine:
         def decide(self, state):

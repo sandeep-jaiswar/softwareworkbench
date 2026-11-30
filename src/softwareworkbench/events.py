@@ -180,7 +180,8 @@ class ExecutionReplayer:
                     event.payload["goal"], token_budget=TokenBudget(
                         int(budget.get("input_tokens", 4096)),
                         int(budget.get("output_tokens", 1024))),
-                    tools=tuple(manifest.get("tools", ())))
+                    tools=tuple(manifest.get("tools", ())),
+                    policy_version=str(manifest.get("policy_version", "rego-v1")))
             elif state is None:
                 raise ValueError("event stream does not start with run.started")
             elif event.kind == "effect.succeeded":

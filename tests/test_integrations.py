@@ -28,6 +28,7 @@ def test_opa_engine_sends_explicit_input_and_reads_decision():
     assert calls[0][1]["input"]["max_attempts"] == 3
     assert calls[0][1]["input"]["token_budget"] == {"input": 4096, "output": 1024}
     assert calls[0][1]["input"]["tools"] == []
+    assert calls[0][1]["input"]["policy_version"] == "rego-v1"
 
 
 def test_async_opa_http_engine_preserves_decision_contract():
