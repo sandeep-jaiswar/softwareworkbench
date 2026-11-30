@@ -51,7 +51,8 @@ class EventLog:
             return sealed
 
     def all(self) -> tuple[Event, ...]:
-        return tuple(self._events)
+        with self._lock:
+            return tuple(self._events)
 
 
 @dataclass

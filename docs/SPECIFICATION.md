@@ -213,6 +213,7 @@ Asynchronous learning proposal creation and approval SHALL offload optimizer and
 durable-store work from the event loop and await lifecycle-event commits.
 Learning proposal approval SHALL serialize lookup, gate checks, and durable status
 transition so that only one concurrent approval can succeed.
+Event-log snapshots SHALL use the same synchronization boundary as appends.
 The configuration factory SHALL preserve declared fallback providers, result
 verification, and ODRL tool policies.
 TOML configuration SHALL support ODRL policies under `odrl.policies`.
