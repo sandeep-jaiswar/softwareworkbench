@@ -13,6 +13,7 @@ from .events import (AsyncEventReplayDispatcher, AsyncInMemoryEventBus,
 from .mcp import McpServer
 from .runtime import AgentRuntime, DecisionEngine, Event, EventLog, ImplementationProvider
 from .storage import JsonlEventLog
+from .rego import OpaCliDecisionEngine, OpaHttpDecisionEngine
 from .tools import ToolRegistry, ToolSpec
 from .inspection import RunInspector
 from .learning import DspyOfflineLearner, LearningDataset
@@ -68,7 +69,20 @@ class SoftwareWorkbench:
         configured_log = log
         if configured_log is None and config.event_log is not None:
             configured_log = JsonlEventLog(config.event_log)
-        return cls(provider, engine=engine, log=configured_log, model_name=config.model,
+        configured_engine = engine
+        if configured_engine is None and config.policy_engine == "opa-http":
+            if not config.opa_endpoint:
+                raise ValueError("opa-http policy engine requires policy.endpoint")
+            configured_engine = OpaHttpDecisionEngine(config.opa_endpoint, config.opa_policy_path)
+        elif configured_engine is None and config.policy_engine == "opa-cli":
+            if not config.opa_policy_file:
+                raise ValueError("opa-cli policy engine requires policy.file")
+            configured_engine = OpaCliDecisionEngine(
+                config.opa_policy_file, config.opa_query, binary=config.opa_binary,
+                expected_digest=config.opa_expected_digest)
+        elif configured_engine is None and config.policy_engine != "fixture":
+            raise ValueError(f"unknown policy engine: {config.policy_engine}")
+        return cls(provider, engine=configured_engine, log=configured_log, model_name=config.model,
                    policy_version=config.policy_version, token_budget=config.token_budget,
                    allowed_tools=config.tools, semantic=semantic,
                    enforce_policy_version=config.enforce_policy_version)

@@ -18,6 +18,13 @@ class WorkbenchConfig:
     tools: tuple[str, ...] = ()
     enforce_policy_version: bool = False
     event_log: str | None = None
+    policy_engine: str = "fixture"
+    opa_endpoint: str | None = None
+    opa_policy_path: str = "softwareworkbench/decision"
+    opa_policy_file: str | None = None
+    opa_query: str = "data.softwareworkbench.decision.decision"
+    opa_binary: str = "opa"
+    opa_expected_digest: str | None = None
 
     @classmethod
     def from_toml(cls, path: str | Path) -> "WorkbenchConfig":
@@ -26,10 +33,23 @@ class WorkbenchConfig:
         budget = runtime.get("token_budget", {})
         tools = tuple(sorted(set(runtime.get("tools", []))))
         event_log = runtime.get("event_log")
-        return cls(str(runtime.get("model", cls.model)), str(runtime.get("policy_version", cls.policy_version)),
-                   int(budget.get("input", cls.input_tokens)), int(budget.get("output", cls.output_tokens)), tools,
-                   bool(runtime.get("enforce_policy_version", cls.enforce_policy_version)),
-                   str(event_log) if event_log is not None else None)
+        policy = data.get("policy", {})
+        return cls(
+            model=str(runtime.get("model", cls.model)),
+            policy_version=str(runtime.get("policy_version", cls.policy_version)),
+            input_tokens=int(budget.get("input", cls.input_tokens)),
+            output_tokens=int(budget.get("output", cls.output_tokens)),
+            tools=tools,
+            enforce_policy_version=bool(runtime.get("enforce_policy_version", cls.enforce_policy_version)),
+            event_log=str(event_log) if event_log is not None else None,
+            policy_engine=str(policy.get("engine", cls.policy_engine)),
+            opa_endpoint=str(policy["endpoint"]) if "endpoint" in policy else None,
+            opa_policy_path=str(policy.get("path", cls.opa_policy_path)),
+            opa_policy_file=str(policy["file"]) if "file" in policy else None,
+            opa_query=str(policy.get("query", cls.opa_query)),
+            opa_binary=str(policy.get("binary", cls.opa_binary)),
+            opa_expected_digest=str(policy["expected_digest"]) if "expected_digest" in policy else None,
+        )
 
     @property
     def token_budget(self) -> TokenBudget:

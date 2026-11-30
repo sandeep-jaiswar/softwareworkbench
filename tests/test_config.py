@@ -43,3 +43,21 @@ def test_configured_workbench_can_use_durable_event_log(tmp_path):
     workbench.run("goal")
     assert path.exists()
     assert len(workbench.log.all()) == len(JsonlEventLog(path).all())
+
+
+def test_toml_config_selects_opa_http_engine(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text('[policy]\nengine = "opa-http"\nendpoint = "http://opa"\npath = "sw/decision"\n', encoding="utf-8")
+    config = WorkbenchConfig.from_toml(path)
+    workbench = SoftwareWorkbench.from_config(Provider(), config)
+    assert workbench.engine.__class__.__name__ == "OpaHttpDecisionEngine"
+
+
+def test_toml_config_rejects_incomplete_opa_cli_config():
+    config = WorkbenchConfig(policy_engine="opa-cli")
+    try:
+        SoftwareWorkbench.from_config(Provider(), config)
+    except ValueError as error:
+        assert "policy.file" in str(error)
+    else:
+        raise AssertionError("incomplete OPA CLI configuration was accepted")
