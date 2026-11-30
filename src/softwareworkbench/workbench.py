@@ -400,7 +400,7 @@ class SoftwareWorkbench:
         await emit(Event("tool.called", {"name": name, "semantic": True}))
         try:
             if name in self.semantic.operations():
-                self.tools.authorize(name, arguments)
+                await self.tools.authorize_async(name, arguments)
             result = await asyncio.to_thread(self.semantic.call, name, arguments)
             details = {"name": name, "semantic": True, "result_type": type(result).__name__}
             if name == "prov-o.provenance":

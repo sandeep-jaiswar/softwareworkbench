@@ -90,6 +90,27 @@ class ToolRegistry:
                     {"tool": name, "arguments": arguments}, self.odrl_policies[name]):
                 raise PermissionError(f"ODRL policy denied tool: {name}")
 
+    async def authorize_async(self, name: str, arguments: dict[str, Any]) -> None:
+        """Apply authorization without running a synchronous ODRL engine on the loop."""
+        import asyncio
+
+        self.policy.authorize(name)
+        if name not in self.odrl_policies:
+            return
+        if self.semantic is None:
+            raise PermissionError(f"ODRL policy denied tool: {name}")
+        authorize = self.semantic.odrl_authorize
+        if inspect.iscoroutinefunction(authorize) or inspect.iscoroutinefunction(
+                getattr(authorize, "__call__", None)):
+            allowed = authorize({"tool": name, "arguments": arguments}, self.odrl_policies[name])
+            if inspect.isawaitable(allowed):
+                allowed = await allowed
+        else:
+            allowed = await asyncio.to_thread(
+                authorize, {"tool": name, "arguments": arguments}, self.odrl_policies[name])
+        if not allowed:
+            raise PermissionError(f"ODRL policy denied tool: {name}")
+
     def call_tool(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         self._emit("tool.called", {"name": name, "arguments": arguments})
         try:
@@ -113,7 +134,7 @@ class ToolRegistry:
 
         await self._emit_async("tool.called", {"name": name, "arguments": arguments})
         try:
-            self.authorize(name, arguments)
+            await self.authorize_async(name, arguments)
             spec = self._tools[name]
             self._validate(spec.input_schema, arguments, spec.input_model)
             if inspect.iscoroutinefunction(spec.handler) or inspect.iscoroutinefunction(
