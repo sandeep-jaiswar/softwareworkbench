@@ -1,3 +1,4 @@
+import json
 import pytest
 
 from softwareworkbench.learning import DspyOfflineLearner, LearningProposalStore
@@ -37,6 +38,18 @@ def test_learning_proposal_store_writes_durable_jsonl_record(tmp_path):
     store.put(item)
     assert store.latest(item.proposal_id).status == "proposed"
     assert len((tmp_path / "proposals.jsonl").read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_learning_proposal_store_rejects_tampered_records(tmp_path):
+    store = LearningProposalStore(tmp_path / "proposals.jsonl")
+    item = proposal([{"run": "tamper"}])
+    store.put(item)
+    path = tmp_path / "proposals.jsonl"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["metric"] = 1.0
+    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="integrity"):
+        store.latest(item.proposal_id)
 
 
 def test_concurrent_approval_allows_only_one_transition(tmp_path):

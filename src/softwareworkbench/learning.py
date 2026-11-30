@@ -7,6 +7,7 @@ from collections import deque
 from hashlib import sha256
 from typing import Any, Callable
 import json
+import math
 from pathlib import Path
 import os
 import threading
@@ -132,11 +133,38 @@ class LearningProposal:
     status: str = "proposed"
     dataset_version: str = ""
 
-    def record(self) -> dict[str, Any]:
+    def _body(self) -> dict[str, Any]:
         return {"proposal_id": self.proposal_id, "source_policy": self.source_policy,
                 "candidate_policy": self.candidate_policy, "metric": self.metric,
                 "evidence": list(self.evidence), "status": self.status,
                 "dataset_version": self.dataset_version}
+
+    def record(self) -> dict[str, Any]:
+        body = self._body()
+        body["integrity"] = sha256(canonical(body).encode()).hexdigest()
+        return body
+
+    @classmethod
+    def from_record(cls, record: dict[str, Any]) -> "LearningProposal":
+        if not isinstance(record, dict):
+            raise ValueError("invalid learning proposal record")
+        try:
+            proposal = cls(
+                str(record["proposal_id"]), str(record["source_policy"]),
+                str(record["candidate_policy"]), float(record["metric"]),
+                tuple(str(item) for item in record["evidence"]),
+                str(record["status"]), str(record.get("dataset_version", "")),
+            )
+            integrity = str(record["integrity"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("invalid learning proposal record") from exc
+        if not proposal.proposal_id or proposal.status not in {"proposed", "approved"}:
+            raise ValueError("invalid learning proposal record")
+        if not math.isfinite(proposal.metric):
+            raise ValueError("learning proposal metric must be finite")
+        if integrity != proposal.record()["integrity"]:
+            raise ValueError("learning proposal integrity check failed")
+        return proposal
 
 
 class LearningProposalStore:
@@ -167,10 +195,7 @@ class LearningProposalStore:
             for line in self.path.read_text(encoding="utf-8").splitlines():
                 record = json.loads(line)
                 if record["proposal_id"] == proposal_id:
-                    found = LearningProposal(record["proposal_id"], record["source_policy"],
-                                             record["candidate_policy"], record["metric"],
-                                             tuple(record["evidence"]), record["status"],
-                                             record.get("dataset_version", ""))
+                    found = LearningProposal.from_record(record)
         if found is None:
             raise KeyError(proposal_id)
         return found
