@@ -84,6 +84,7 @@ The runtime must support replay.
 58. The composition API SHALL expose asynchronous execution.
 59. Asynchronous execution SHALL support the same strict policy-version gate as synchronous execution.
 60. Repository changes SHALL run the full test suite in continuous integration.
+61. Architecture documentation SHALL define component ownership and invariants.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
