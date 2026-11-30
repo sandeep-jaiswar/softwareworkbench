@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 import json
 import inspect
+import asyncio
 from typing import Any
 
 from .controls import estimate_tokens
@@ -55,7 +56,12 @@ class AsyncUsageTrackingProvider:
         self.last_usage = Usage(0, 0)
 
     async def implement(self, decision: Decision) -> dict[str, Any]:
-        result = self.provider.implement(decision)
+        implementation = self.provider.implement
+        if inspect.iscoroutinefunction(implementation) or inspect.iscoroutinefunction(
+                getattr(implementation, "__call__", None)):
+            result = implementation(decision)
+        else:
+            result = await asyncio.to_thread(implementation, decision)
         if inspect.isawaitable(result):
             result = await result
         self.last_usage = Usage(
