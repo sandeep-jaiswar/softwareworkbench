@@ -72,7 +72,8 @@ class SoftwareWorkbench:
         runtime = AsyncAgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
                                     model_name=self.model_name, policy_version=self.policy_version,
                                     token_budget=self.token_budget,
-                                    enforce_policy_version=self.enforce_policy_version)
+                                    enforce_policy_version=self.enforce_policy_version,
+                                    tools=self.allowed_tools)
         return await runtime.run(goal, initial_facts=initial_facts)
 
     def mcp_server(self) -> McpServer:

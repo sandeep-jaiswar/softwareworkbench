@@ -1,7 +1,10 @@
 import asyncio
 
 from softwareworkbench.async_runtime import AsyncAgentRuntime
+from softwareworkbench.controls import TokenBudget
 from softwareworkbench.events import AsyncInMemoryEventBus, ExecutionReplayer
+from softwareworkbench.runtime import Decision
+from softwareworkbench.usage import Usage
 
 
 class Provider:
@@ -11,10 +14,15 @@ class Provider:
 
 class Engine:
     async def decide(self, state):
-        from softwareworkbench.runtime import Decision
         if not state.facts:
             return Decision("inspect", {"goal": state.goal}, "Facts are required.", "rego-v1")
         return Decision("implement", {"facts": state.facts}, "Facts are available.", "rego-v1")
+
+
+class UsageProvider(Provider):
+    async def implement(self, decision):
+        self.last_usage = Usage(3, 2, False)
+        return await super().implement(decision)
 
 
 def test_async_runtime_replays_with_same_event_contract():
@@ -34,3 +42,16 @@ def test_async_runtime_replays_with_same_event_contract():
         "run.started", "decision.made", "effect.succeeded", "decision.made",
         "effect.succeeded", "run.completed",
     ]
+
+
+def test_async_runtime_manifest_and_effect_include_controls_and_usage():
+    async def run():
+        provider = UsageProvider()
+        runtime = AsyncAgentRuntime(provider, engine=Engine(), tools=("search", "echo"),
+                                    token_budget=TokenBudget(20, 10))
+        await runtime.run("goal")
+        return runtime.log.all()
+
+    events = asyncio.run(run())
+    assert events[0].payload["manifest"]["tools"] == ["echo", "search"]
+    assert events[2].payload["usage"] == {"input_tokens": 3, "output_tokens": 2, "estimated": False}

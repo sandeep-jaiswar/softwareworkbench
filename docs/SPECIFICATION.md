@@ -89,6 +89,7 @@ The runtime must support replay.
 63. Tool execution SHALL optionally emit called, succeeded, and failed lifecycle events.
 64. Verified committed events SHALL be replayable to consumers without provider execution.
 65. The composition API SHALL bind tool lifecycle events to its committed event log and bus.
+66. Asynchronous execution SHALL include the same authorized tools and usage records as synchronous execution.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

@@ -20,7 +20,8 @@ class AsyncAgentRuntime:
     def __init__(self, provider: Any, *, engine: Any | None = None, log: EventLog | None = None,
                  bus: Any | None = None, policy_version: str = "rego-v1",
                  model_name: str | None = None, token_budget: TokenBudget | None = None,
-                 healer: SelfHealer | None = None, enforce_policy_version: bool = False) -> None:
+                 healer: SelfHealer | None = None, enforce_policy_version: bool = False,
+                 tools: tuple[str, ...] = ()) -> None:
         if engine is None:
             from .rego import RegoFixtureEngine
             engine = RegoFixtureEngine()
@@ -33,6 +34,7 @@ class AsyncAgentRuntime:
         self.token_budget = token_budget or TokenBudget(4096, 1024)
         self.healer = healer or SelfHealer()
         self.enforce_policy_version = enforce_policy_version
+        self.tools = tuple(sorted(set(tools)))
         self._run_id: str | None = None
 
     async def _emit(self, event: Event) -> None:
@@ -46,7 +48,7 @@ class AsyncAgentRuntime:
     async def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
         state = ExecutionState(goal, dict(initial_facts or {}))
         manifest = RunManifest.create(goal, policy_version=self.policy_version, model=self.model_name,
-                                      budget=self.token_budget, inputs=state.facts)
+                                      budget=self.token_budget, tools=self.tools, inputs=state.facts)
         self._run_id = manifest.run_id
         await self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
                                                 "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
@@ -57,12 +59,20 @@ class AsyncAgentRuntime:
             if decision.action == "finish":
                 state.completed = True
                 break
+            if decision.action == "repair":
+                await self._emit(Event("run.repair_requested", decision.arguments))
+                state.attempts += 1
+                continue
             try:
                 result = await _maybe_await(self.provider.implement(decision))
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)
-                await self._emit(Event("effect.succeeded", {"action": decision.action, "result": result}))
+                effect = {"action": decision.action, "result": result}
+                usage = getattr(self.provider, "last_usage", None)
+                if usage is not None and hasattr(usage, "as_dict"):
+                    effect["usage"] = usage.as_dict()
+                await self._emit(Event("effect.succeeded", effect))
                 state.facts.update(result)
                 state.attempts = 0
                 if decision.action == "implement":
