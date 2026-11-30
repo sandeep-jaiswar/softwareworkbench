@@ -41,6 +41,7 @@ class VerifiedProvider:
     def __init__(self, provider: Any, verifier: ResultVerifier) -> None:
         self.provider = provider
         self.verifier = verifier
+        self.provider_name = getattr(provider, "provider_name", type(provider).__name__)
 
     def implement(self, decision: Decision) -> dict[str, Any]:
         result = self.provider.implement(decision)
@@ -54,6 +55,7 @@ class AsyncVerifiedProvider:
     def __init__(self, provider: Any, verifier: ResultVerifier) -> None:
         self.provider = provider
         self.verifier = verifier
+        self.provider_name = getattr(provider, "provider_name", type(provider).__name__)
 
     async def implement(self, decision: Decision) -> dict[str, Any]:
         implementation = self.provider.implement

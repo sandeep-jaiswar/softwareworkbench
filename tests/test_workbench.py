@@ -39,6 +39,15 @@ def test_workbench_can_enforce_provider_result_contract():
     assert [event.kind for event in workbench.log.all()].count("effect.failed") == 3
 
 
+def test_workbench_result_verification_preserves_provider_identity():
+    from softwareworkbench.verification import ResultVerifier
+
+    workbench = SoftwareWorkbench(Provider(), result_verifier=ResultVerifier({"answer": str}))
+    workbench.run("goal")
+    assert all(event.payload["provider"] == "Provider" for event in workbench.log.all()
+               if event.kind == "effect.succeeded")
+
+
 def test_workbench_binds_tool_events_to_its_log_and_bus():
     workbench = SoftwareWorkbench(Provider(), allowed_tools=("echo",))
     received = []

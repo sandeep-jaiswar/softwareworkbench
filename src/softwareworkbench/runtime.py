@@ -89,6 +89,11 @@ def validate_decision(decision: Decision, *, expected_policy_version: str | None
     return decision
 
 
+def provider_name(provider: Any) -> str:
+    """Return a stable provider identity through transparent wrappers."""
+    return str(getattr(provider, "provider_name", type(provider).__name__))
+
+
 class ImplementationProvider(Protocol):
     def implement(self, decision: Decision) -> dict[str, Any]: ...
 
@@ -203,7 +208,7 @@ class AgentRuntime:
                     raise TypeError("provider result must be an object")
                 canonical(result)
                 usage = getattr(self.provider, "last_usage", None)
-                effect = {"action": decision.action, "provider": type(self.provider).__name__, "result": result}
+                effect = {"action": decision.action, "provider": provider_name(self.provider), "result": result}
                 if usage is not None and hasattr(usage, "as_dict"):
                     effect["usage"] = usage.as_dict()
                 self._emit(Event("effect.succeeded", effect))
@@ -214,7 +219,7 @@ class AgentRuntime:
             except Exception as exc:  # boundary: failure becomes data, then bounded repair
                 state.attempts += 1
                 self._emit(Event("effect.failed", {"action": decision.action,
-                                                     "provider": type(self.provider).__name__,
+                                                     "provider": provider_name(self.provider),
                                                      "error": type(exc).__name__}))
                 repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
                 self._emit(Event("run.repair_requested", {

@@ -8,7 +8,7 @@ from typing import Any
 
 from .controls import RunManifest, TokenBudget
 from .healing import SelfHealer
-from .runtime import Decision, Event, EventLog, ExecutionState, canonical, validate_decision
+from .runtime import Decision, Event, EventLog, ExecutionState, canonical, provider_name, validate_decision
 
 
 async def _maybe_await(value: Any) -> Any:
@@ -130,7 +130,7 @@ class AsyncAgentRuntime:
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)
-                effect = {"action": decision.action, "provider": type(self.provider).__name__, "result": result}
+                effect = {"action": decision.action, "provider": provider_name(self.provider), "result": result}
                 usage = getattr(self.provider, "last_usage", None)
                 if usage is not None and hasattr(usage, "as_dict"):
                     effect["usage"] = usage.as_dict()
@@ -142,7 +142,7 @@ class AsyncAgentRuntime:
             except Exception as exc:
                 state.attempts += 1
                 await self._emit(Event("effect.failed", {"action": decision.action,
-                                                          "provider": type(self.provider).__name__,
+                                                          "provider": provider_name(self.provider),
                                                           "error": type(exc).__name__}))
                 repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
                 await self._emit(Event("run.repair_requested", {"attempt": state.attempts,
