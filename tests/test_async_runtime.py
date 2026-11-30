@@ -1,4 +1,5 @@
 import asyncio
+import pytest
 
 from softwareworkbench.async_runtime import AsyncAgentRuntime
 from softwareworkbench.controls import TokenBudget
@@ -55,6 +56,23 @@ def test_async_runtime_manifest_and_effect_include_controls_and_usage():
     events = asyncio.run(run())
     assert events[0].payload["manifest"]["tools"] == ["echo", "search"]
     assert events[2].payload["usage"] == {"input_tokens": 3, "output_tokens": 2, "estimated": False}
+
+
+def test_async_runtime_accepts_injected_decision_callable():
+    async def decide(state):
+        return Decision("implement", {"goal": state.goal}, "Test decision.", "rego-v1")
+
+    class DirectProvider:
+        async def implement(self, decision):
+            return {"answer": decision.arguments["goal"]}
+
+    state = asyncio.run(AsyncAgentRuntime(DirectProvider(), decide=decide).run("goal"))
+    assert state.facts == {"answer": "goal"}
+
+
+def test_async_runtime_rejects_both_decision_boundaries():
+    with pytest.raises(ValueError):
+        AsyncAgentRuntime(Provider(), engine=Engine(), decide=lambda _: None)
 
 
 def test_async_decision_engine_failure_is_recorded_and_bounded():

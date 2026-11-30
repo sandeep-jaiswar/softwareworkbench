@@ -17,16 +17,19 @@ async def _maybe_await(value: Any) -> Any:
 
 
 class AsyncAgentRuntime:
-    def __init__(self, provider: Any, *, engine: Any | None = None, log: EventLog | None = None,
-                 bus: Any | None = None, policy_version: str = "rego-v1",
+    def __init__(self, provider: Any, *, engine: Any | None = None, decide: Any | None = None,
+                 log: EventLog | None = None, bus: Any | None = None, policy_version: str = "rego-v1",
                  model_name: str | None = None, token_budget: TokenBudget | None = None,
                  healer: SelfHealer | None = None, enforce_policy_version: bool = False,
                  tools: tuple[str, ...] = ()) -> None:
+        if engine is not None and decide is not None:
+            raise ValueError("provide decide or engine, not both")
         if engine is None:
             from .rego import RegoFixtureEngine
             engine = RegoFixtureEngine(policy_version if enforce_policy_version else None)
         self.provider = provider
         self.engine = engine
+        self._decide = decide or engine.decide
         self.log = log or EventLog()
         self.bus = bus
         self.policy_version = policy_version
@@ -54,7 +57,7 @@ class AsyncAgentRuntime:
                                                 "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
         while not state.completed and state.attempts < self.healer.max_attempts:
             try:
-                raw_decision = await _maybe_await(self.engine.decide(state))
+                raw_decision = await _maybe_await(self._decide(state))
             except Exception as exc:
                 state.attempts += 1
                 await self._emit(Event("decision.failed", {"error": type(exc).__name__}))
