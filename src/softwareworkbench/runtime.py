@@ -170,6 +170,12 @@ class AgentRuntime:
         self.provider = self._providers[self._provider_index]
         return True
 
+    def _resolve_repair(self, repair: Any) -> Any:
+        if repair.name == "switch_provider" and self._provider_index + 1 >= len(self._providers):
+            from .healing import RepairAction
+            return RepairAction("retry", repair.attempt, "no-fallback-provider")
+        return repair
+
     def _emit(self, event: Event) -> Event:
         if self._run_id is not None and "run_id" not in event.payload:
             event = Event(event.kind, {**event.payload, "run_id": self._run_id})
@@ -193,7 +199,8 @@ class AgentRuntime:
             except Exception as exc:
                 state.attempts += 1
                 self._emit(Event("decision.failed", {"error": type(exc).__name__}))
-                repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
+                repair = self._resolve_repair(
+                    self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
                 self._emit(Event("run.repair_requested", {
                     "attempt": state.attempts, "reason": type(exc).__name__, "action": repair.name,
                 }))
@@ -226,6 +233,7 @@ class AgentRuntime:
                                                                decision.arguments.get("reason", "policy")))
                 except (TypeError, ValueError):
                     repair = RepairAction("stop", state.attempts, "unknown-repair-action")
+                repair = self._resolve_repair(repair)
                 self._emit(Event("run.repair_requested", {
                     **decision.arguments, "attempt": state.attempts, "action": repair.name,
                 }))
@@ -257,7 +265,8 @@ class AgentRuntime:
                 self._emit(Event("effect.failed", {"action": decision.action,
                                                      "provider": provider_name(self.provider),
                                                      "error": type(exc).__name__}))
-                repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
+                repair = self._resolve_repair(
+                    self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
                 self._emit(Event("run.repair_requested", {
                     "attempt": state.attempts,
                     "reason": type(exc).__name__,

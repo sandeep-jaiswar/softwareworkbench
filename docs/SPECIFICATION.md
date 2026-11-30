@@ -34,6 +34,8 @@ The runtime must support replay.
 11. LangChain and LangGraph adapters SHALL preserve the event and decision contracts.
 12. Learning SHALL create a versioned proposal. Learning SHALL NOT silently change policy.
 13. Self-healing SHALL use known repair actions. Unknown repair actions SHALL stop safely.
+The runtime SHALL not record `switch_provider` when no declared fallback provider
+exists. It SHALL record the actual bounded retry action.
 14. Every run SHALL expose goal, current state, selected action, policy version, and outcome.
 15. Event delivery SHALL be at least once. Consumers SHALL be idempotent.
 16. A replay SHALL rebuild state without calling a provider or a model.

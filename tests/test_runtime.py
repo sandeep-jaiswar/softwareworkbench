@@ -40,6 +40,8 @@ def test_provider_failure_is_bounded_and_recorded_as_repair():
     assert kinds.count("effect.failed") == 3
     assert kinds.count("run.repair_requested") == 3
     assert runtime.log.all()[-2].payload["action"] == "stop"
+    assert all(event.payload["action"] != "switch_provider"
+               for event in runtime.log.all() if event.kind == "run.repair_requested")
 
 
 def test_reduce_context_repair_changes_next_attempt_input():
