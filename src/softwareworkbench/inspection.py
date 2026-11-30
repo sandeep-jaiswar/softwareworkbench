@@ -39,7 +39,9 @@ class RunReport:
 
 class RunInspector:
     def inspect(self, events: Iterable[Event], *, run_id: str | None = None) -> RunReport:
-        source = tuple(events)
+        from .events import ExecutionReplayer
+
+        source = ExecutionReplayer.verify(tuple(events))
         if run_id is None:
             starts = [event for event in source if event.kind == "run.started"]
             if not starts:

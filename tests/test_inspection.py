@@ -59,3 +59,16 @@ def test_run_inspector_reports_provider_path():
     runtime = AgentRuntime(Primary(), fallback_providers=(Fallback(),))
     runtime.run("goal")
     assert RunInspector().inspect(runtime.log.all()).providers == ("Primary", "Fallback")
+
+
+def test_run_inspector_rejects_tampered_events():
+    runtime = AgentRuntime(Provider())
+    runtime.run("goal")
+    events = list(runtime.log.all())
+    events[0] = type(events[0])(events[0].kind, {"goal": "tampered"}, events[0].sequence, events[0].event_id)
+    try:
+        RunInspector().inspect(events)
+    except ValueError as error:
+        assert "integrity" in str(error)
+    else:
+        raise AssertionError("tampered events were inspected")
