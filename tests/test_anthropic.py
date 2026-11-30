@@ -34,6 +34,18 @@ def test_async_anthropic_provider_preserves_result():
     assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}
 
 
+def test_anthropic_adapter_accepts_base_url_with_v1_suffix():
+    calls = []
+
+    def transport(url, body, headers):
+        calls.append(url)
+        return json.dumps({"content": [{"type": "text", "text": '{"answer":"ok"}'}]}).encode()
+
+    provider = AnthropicProvider("test-key", base_url="http://anthropic/v1", transport=transport)
+    assert provider.implement(Decision("implement", {}, "facts")) == {"answer": "ok"}
+    assert calls == ["http://anthropic/v1/messages"]
+
+
 def test_anthropic_adapter_enforces_input_budget_before_transport():
     called = []
 

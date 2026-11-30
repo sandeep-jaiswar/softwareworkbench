@@ -14,13 +14,18 @@ from .runtime import Decision
 from .usage import usage_from_response
 
 
+def _anthropic_base_url(base_url: str) -> str:
+    normalized = base_url.rstrip("/")
+    return normalized if normalized.lower().endswith("/v1") else normalized + "/v1"
+
+
 class AnthropicProvider:
     def __init__(self, api_key: str, model: str = "claude-3-5-sonnet-latest", *,
                  base_url: str = "https://api.anthropic.com", budget: TokenBudget | None = None,
                  transport: Callable[[str, bytes, dict[str, str]], bytes] | None = None) -> None:
         self.api_key = api_key
         self.model = model
-        self.base_url = base_url.rstrip("/")
+        self.base_url = _anthropic_base_url(base_url)
         self.budget = budget or TokenBudget(4096, 1024)
         self.transport = transport or self._request
 
@@ -45,7 +50,7 @@ class AnthropicProvider:
                                                                 "arguments": decision.arguments}, sort_keys=True)}]}
         headers = {"content-type": "application/json", "x-api-key": self.api_key,
                    "anthropic-version": "2023-06-01"}
-        return f"{self.base_url}/v1/messages", json.dumps(body, sort_keys=True).encode(), headers
+        return f"{self.base_url}/messages", json.dumps(body, sort_keys=True).encode(), headers
 
     def _decode(self, raw: bytes) -> dict[str, Any]:
         response = json.loads(raw)
