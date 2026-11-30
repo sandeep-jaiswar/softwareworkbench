@@ -242,6 +242,8 @@ Registered SHACL and SPARQL results SHALL serialize RDF/result objects into a
 deterministic JSON-compatible representation before publication.
 Tool lifecycle events SHALL use a deterministic JSON-compatible projection of
 arguments without changing the arguments passed to the handler.
+Asynchronous CloudEvents publication SHALL offload synchronous sinks from the
+event loop and SHALL await native or hybrid asynchronous sinks.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.
 The run manifest includes an input fingerprint so different inputs cannot share a run identity.
 Replay and inspection select the latest run by default or an explicit run ID.

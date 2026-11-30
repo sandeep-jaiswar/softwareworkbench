@@ -36,3 +36,21 @@ def test_cloudevent_publisher_preserves_committed_identity():
     CloudEventPublisher(received.append, source="test").publish(event)
     assert received[0]["id"] == event.event_id
     assert received[0]["source"] == "test"
+
+
+def test_async_cloudevent_publisher_offloads_sync_sink():
+    import asyncio
+    import threading
+
+    event = Event("input", {}).seal(1)
+    loop_thread = threading.get_ident()
+    sink_threads = []
+
+    def sink(document):
+        sink_threads.append(threading.get_ident())
+
+    async def publish():
+        await CloudEventPublisher(sink).publish_async(event)
+
+    asyncio.run(publish())
+    assert sink_threads[0] != loop_thread

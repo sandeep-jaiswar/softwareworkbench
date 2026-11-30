@@ -44,7 +44,14 @@ class CloudEventPublisher:
         return self.sink(to_cloudevent(event, source=self.source))
 
     async def publish_async(self, event: Event) -> Any:
-        result = self.publish(event)
+        import asyncio
+
+        document = to_cloudevent(event, source=self.source)
+        if inspect.iscoroutinefunction(self.sink) or inspect.iscoroutinefunction(
+                getattr(self.sink, "__call__", None)):
+            result = self.sink(document)
+        else:
+            result = await asyncio.to_thread(self.sink, document)
         if inspect.isawaitable(result):
             return await result
         return result
