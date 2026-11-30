@@ -82,6 +82,7 @@ The runtime must support replay.
 56. Event delivery SHALL support asynchronous consumers without changing event identity.
 57. The framework SHALL provide an asynchronous runtime with the same event and replay contracts.
 58. The composition API SHALL expose asynchronous execution.
+59. Asynchronous execution SHALL support the same strict policy-version gate as synchronous execution.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

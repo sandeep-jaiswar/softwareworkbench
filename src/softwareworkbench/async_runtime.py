@@ -20,7 +20,7 @@ class AsyncAgentRuntime:
     def __init__(self, provider: Any, *, engine: Any | None = None, log: EventLog | None = None,
                  bus: Any | None = None, policy_version: str = "rego-v1",
                  model_name: str | None = None, token_budget: TokenBudget | None = None,
-                 healer: SelfHealer | None = None) -> None:
+                 healer: SelfHealer | None = None, enforce_policy_version: bool = False) -> None:
         if engine is None:
             from .rego import RegoFixtureEngine
             engine = RegoFixtureEngine()
@@ -32,6 +32,7 @@ class AsyncAgentRuntime:
         self.model_name = model_name or type(provider).__name__
         self.token_budget = token_budget or TokenBudget(4096, 1024)
         self.healer = healer or SelfHealer()
+        self.enforce_policy_version = enforce_policy_version
         self._run_id: str | None = None
 
     async def _emit(self, event: Event) -> None:
@@ -50,7 +51,8 @@ class AsyncAgentRuntime:
         await self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
                                                 "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
         while not state.completed and state.attempts < self.healer.max_attempts:
-            decision = validate_decision(await _maybe_await(self.engine.decide(state)))
+            decision = validate_decision(await _maybe_await(self.engine.decide(state)),
+                                         expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
             await self._emit(Event("decision.made", {"decision": decision.__dict__}))
             if decision.action == "finish":
                 state.completed = True

@@ -66,7 +66,8 @@ class SoftwareWorkbench:
     async def run_async(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
         runtime = AsyncAgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
                                     model_name=self.model_name, policy_version=self.policy_version,
-                                    token_budget=self.token_budget)
+                                    token_budget=self.token_budget,
+                                    enforce_policy_version=self.enforce_policy_version)
         return await runtime.run(goal, initial_facts=initial_facts)
 
     def mcp_server(self) -> McpServer:
