@@ -53,3 +53,12 @@ def test_async_anthropic_adapter_supports_async_transport():
 
     provider = AsyncAnthropicProvider("test-key", base_url="http://anthropic", transport=transport)
     assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}
+
+
+def test_async_anthropic_adapter_supports_async_callable_transport():
+    class Transport:
+        async def __call__(self, url, body, headers):
+            return json.dumps({"content": [{"type": "text", "text": '{"answer":"ok"}'}]}).encode()
+
+    provider = AsyncAnthropicProvider("test-key", base_url="http://anthropic", transport=Transport())
+    assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}

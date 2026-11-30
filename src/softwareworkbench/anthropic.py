@@ -73,7 +73,11 @@ class AsyncAnthropicProvider:
         self.transport = kwargs.get("transport")
 
     async def implement(self, decision: Decision) -> dict[str, Any]:
-        if self.transport is not None and inspect.iscoroutinefunction(self.transport):
+        is_async_transport = self.transport is not None and (
+            inspect.iscoroutinefunction(self.transport) or
+            inspect.iscoroutinefunction(getattr(self.transport, "__call__", None))
+        )
+        if is_async_transport:
             url, body, headers = self.provider._request_parts(decision)
             raw = self.transport(url, body, headers)
             if inspect.isawaitable(raw):

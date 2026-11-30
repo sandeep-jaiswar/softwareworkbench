@@ -62,3 +62,12 @@ def test_async_openai_adapter_supports_async_transport():
 
     provider = AsyncOpenAIProvider("test-key", base_url="http://openai", transport=transport)
     assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}
+
+
+def test_async_openai_adapter_supports_async_callable_transport():
+    class Transport:
+        async def __call__(self, url, body, headers):
+            return json.dumps({"choices": [{"message": {"content": '{"answer":"ok"}'}}]}).encode()
+
+    provider = AsyncOpenAIProvider("test-key", base_url="http://openai", transport=Transport())
+    assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}
