@@ -6,6 +6,7 @@ from typing import Callable, Iterable
 from pathlib import Path
 import json
 import threading
+import inspect
 
 from .runtime import Event, EventLog, ExecutionState
 
@@ -22,6 +23,14 @@ class InMemoryEventBus:
     def publish(self, event: Event) -> None:
         for handler in tuple(self._handlers):
             handler(event)
+
+
+class AsyncInMemoryEventBus(InMemoryEventBus):
+    async def publish_async(self, event: Event) -> None:
+        for handler in tuple(self._handlers):
+            result = handler(event)
+            if inspect.isawaitable(result):
+                await result
 
 
 class ReceiptStore:

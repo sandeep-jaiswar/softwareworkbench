@@ -79,6 +79,7 @@ The runtime must support replay.
 53. Production runs SHALL be able to fail closed when decision policy versions differ.
 54. Replay SHALL verify event sequence and content hashes before state reconstruction.
 55. OPA CLI evaluation SHALL support verification of the expected Rego bundle digest.
+56. Event delivery SHALL support asynchronous consumers without changing event identity.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
@@ -136,6 +137,7 @@ ToolRegistry can apply per-tool ODRL policies after coarse allow-list checks.
 Strict runtime mode rejects decisions from an unexpected policy version.
 ExecutionReplayer verifies sequence and content integrity before replay.
 OpaCliDecisionEngine can verify the Rego bundle digest before evaluation.
+AsyncInMemoryEventBus supports awaitable consumers with the same event envelope.
 Package extras install LangChain, LangGraph, semantic engines, and DSPy.
 Capability discovery reports which optional engines are available.
 `WorkbenchConfig` loads model, policy, tools, and token budgets from TOML.
