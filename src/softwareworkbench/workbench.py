@@ -23,7 +23,8 @@ class SoftwareWorkbench:
     def __init__(self, provider: ImplementationProvider, *, engine: DecisionEngine | None = None,
                  log: EventLog | None = None, model_name: str | None = None,
                  policy_version: str = "rego-v1", token_budget: TokenBudget | None = None,
-                 allowed_tools: tuple[str, ...] = (), semantic: SemanticToolchain | None = None) -> None:
+                 allowed_tools: tuple[str, ...] = (), semantic: SemanticToolchain | None = None,
+                 enforce_policy_version: bool = False) -> None:
         self.provider = provider
         self.engine = engine
         self.log = log or EventLog()
@@ -32,6 +33,7 @@ class SoftwareWorkbench:
         self.policy_version = policy_version
         self.token_budget = token_budget
         self.allowed_tools = allowed_tools
+        self.enforce_policy_version = enforce_policy_version
         self.semantic = semantic or SemanticToolchain()
         self.tools = ToolRegistry(ToolPolicy(allowed_tools), semantic=self.semantic)
 
@@ -50,7 +52,8 @@ class SoftwareWorkbench:
     def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
         runtime = AgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
                                model_name=self.model_name, policy_version=self.policy_version,
-                               token_budget=self.token_budget, tools=self.allowed_tools)
+                               token_budget=self.token_budget, tools=self.allowed_tools,
+                               enforce_policy_version=self.enforce_policy_version)
         return runtime.run(goal, initial_facts=initial_facts)
 
     def run_prompt(self, prompt: str, *, initial_facts: dict[str, Any] | None = None):

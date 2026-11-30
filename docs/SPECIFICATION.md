@@ -75,6 +75,7 @@ The runtime must support replay.
 50. Run reports SHALL aggregate recorded input and output token usage.
 51. Run reports SHALL expose decision rationale and policy version for every decision.
 52. Tool calls SHALL support ODRL authorization in addition to the allow-list.
+53. Production runs SHALL be able to fail closed when decision policy versions differ.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
@@ -129,6 +130,7 @@ In-memory and JSONL event logs serialize concurrent appends.
 `RunReport` aggregates token usage for operator inspection.
 Decision traces preserve rationale and policy version for each action.
 ToolRegistry can apply per-tool ODRL policies after coarse allow-list checks.
+Strict runtime mode rejects decisions from an unexpected policy version.
 Package extras install LangChain, LangGraph, semantic engines, and DSPy.
 Capability discovery reports which optional engines are available.
 `WorkbenchConfig` loads model, policy, tools, and token budgets from TOML.

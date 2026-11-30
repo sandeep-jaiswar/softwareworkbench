@@ -69,7 +69,7 @@ class Decision:
 ALLOWED_ACTIONS = frozenset({"inspect", "implement", "repair", "finish"})
 
 
-def validate_decision(decision: Decision) -> Decision:
+def validate_decision(decision: Decision, *, expected_policy_version: str | None = None) -> Decision:
     """Reject malformed or model-produced decisions before they enter state."""
     if decision.action not in ALLOWED_ACTIONS:
         raise ValueError(f"unsupported action: {decision.action}")
@@ -79,6 +79,8 @@ def validate_decision(decision: Decision) -> Decision:
         raise ValueError("decision rationale must not be empty")
     if not decision.policy_version.strip():
         raise ValueError("decision policy version must not be empty")
+    if expected_policy_version is not None and decision.policy_version != expected_policy_version:
+        raise ValueError("decision policy version does not match runtime policy")
     canonical(decision.arguments)
     return decision
 
@@ -97,7 +99,7 @@ class AgentRuntime:
                  engine: DecisionEngine | None = None, healer: Any | None = None,
                  bus: Any | None = None, model_name: str | None = None,
                  token_budget: TokenBudget | None = None, policy_version: str = "rego-v1",
-                 tools: tuple[str, ...] = ()) -> None:
+                 tools: tuple[str, ...] = (), enforce_policy_version: bool = False) -> None:
         self.provider = provider
         self.log = log or EventLog()
         if decide is not None and engine is not None:
@@ -115,6 +117,7 @@ class AgentRuntime:
         self.token_budget = token_budget or TokenBudget(4096, 1024)
         self.policy_version = policy_version
         self.tools = tuple(sorted(set(tools)))
+        self.enforce_policy_version = enforce_policy_version
         self._run_id: str | None = None
 
     def _emit(self, event: Event) -> Event:
@@ -133,7 +136,7 @@ class AgentRuntime:
         self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
                                           "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
         while not state.completed and state.attempts < self.healer.max_attempts:
-            decision = validate_decision(self._decide(state))
+            decision = validate_decision(self._decide(state), expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
             self._emit(Event("decision.made", {"decision": decision.__dict__}))
             if decision.action == "finish":
                 state.completed = True
