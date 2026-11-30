@@ -1,5 +1,6 @@
 from softwareworkbench.inspection import RunInspector
 from softwareworkbench.runtime import AgentRuntime, Decision, EventLog
+from softwareworkbench.healing import SelfHealer
 from softwareworkbench.usage import UsageTrackingProvider
 
 
@@ -59,6 +60,12 @@ def test_run_inspector_reports_provider_path():
     runtime = AgentRuntime(Primary(), fallback_providers=(Fallback(),))
     runtime.run("goal")
     assert RunInspector().inspect(runtime.log.all()).providers == ("Primary", "Fallback")
+
+
+def test_run_inspector_reports_max_attempts():
+    runtime = AgentRuntime(Provider(), healer=SelfHealer(2))
+    runtime.run("goal")
+    assert RunInspector().inspect(runtime.log.all()).max_attempts == 2
 
 
 def test_run_inspector_rejects_tampered_events():

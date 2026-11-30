@@ -35,6 +35,7 @@ class RunReport:
     decision_rejections: int = 0
     providers: tuple[str, ...] = ()
     facts: dict[str, object] = field(default_factory=dict)
+    max_attempts: int = 3
 
 
 class RunInspector:
@@ -98,5 +99,6 @@ class RunInspector:
         return RunReport(started["goal"], started["run_id"], manifest.get("model", ""),
                          manifest.get("policy_version", ""), tuple(decisions), tuple(traces), tuple(repairs),
                          succeeded, failed, completed, attempts, input_tokens, output_tokens, usage_estimated,
-                         decision_failures, decision_rejections, tuple(providers), facts)
+                         decision_failures, decision_rejections, tuple(providers), facts,
+                         int(manifest.get("max_attempts", 3)))
 
