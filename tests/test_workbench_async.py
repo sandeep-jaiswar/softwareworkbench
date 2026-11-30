@@ -68,6 +68,26 @@ def test_workbench_calls_async_tools_without_blocking():
     assert events == ["tool.called", "tool.succeeded"]
 
 
+def test_workbench_async_semantic_tools_await_lifecycle_consumers():
+    async def run():
+        workbench = SoftwareWorkbench(Provider())
+        events = []
+
+        async def consume(event):
+            events.append(event.kind)
+
+        workbench.bus.subscribe(consume)
+        result = await workbench.call_semantic_tool_async("odrl.authorize", {
+            "request": {"action": "read"},
+            "policy": {"permission": [{"action": "read"}]},
+        })
+        return result, events
+
+    result, events = asyncio.run(run())
+    assert result is True
+    assert events == ["tool.called", "tool.succeeded"]
+
+
 def test_overlapping_async_runs_keep_tool_events_correlated():
     async def run():
         gate = asyncio.Event()

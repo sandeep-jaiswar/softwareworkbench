@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 from contextvars import ContextVar
 from typing import Any
 
@@ -191,6 +192,26 @@ class SoftwareWorkbench:
             return result
         except Exception as exc:
             self._record_tool_event(Event("tool.failed", {
+                "name": name, "semantic": True, "error": type(exc).__name__,
+            }))
+            raise
+
+    async def call_semantic_tool_async(self, name: str, arguments: dict[str, Any]) -> Any:
+        """Run a semantic operation and await its lifecycle consumers."""
+        async def emit(event: Event) -> None:
+            result = self._record_tool_event(event)
+            if inspect.isawaitable(result):
+                await result
+
+        await emit(Event("tool.called", {"name": name, "semantic": True}))
+        try:
+            result = self.semantic.call(name, arguments)
+            await emit(Event("tool.succeeded", {
+                "name": name, "semantic": True, "result_type": type(result).__name__,
+            }))
+            return result
+        except Exception as exc:
+            await emit(Event("tool.failed", {
                 "name": name, "semantic": True, "error": type(exc).__name__,
             }))
             raise
