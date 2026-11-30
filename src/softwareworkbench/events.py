@@ -16,18 +16,24 @@ class InMemoryEventBus:
 
     def __init__(self) -> None:
         self._handlers: list[Callable[[Event], None]] = []
+        self._lock = threading.Lock()
 
     def subscribe(self, handler: Callable[[Event], None]) -> None:
-        self._handlers.append(handler)
+        with self._lock:
+            self._handlers.append(handler)
+
+    def _snapshot(self) -> tuple[Callable[[Event], None], ...]:
+        with self._lock:
+            return tuple(self._handlers)
 
     def publish(self, event: Event) -> None:
-        for handler in tuple(self._handlers):
+        for handler in self._snapshot():
             handler(event)
 
 
 class AsyncInMemoryEventBus(InMemoryEventBus):
     async def publish_async(self, event: Event) -> None:
-        for handler in tuple(self._handlers):
+        for handler in self._snapshot():
             result = handler(event)
             if inspect.isawaitable(result):
                 await result

@@ -31,3 +31,16 @@ def test_async_replay_dispatcher_verifies_and_republishes_events():
     count, received, events = asyncio.run(run())
     assert count == 1
     assert received == list(events)
+
+
+def test_async_event_bus_snapshots_handlers_deterministically():
+    async def run():
+        bus = AsyncInMemoryEventBus()
+        received = []
+        bus.subscribe(lambda event: received.append(event.kind))
+        await bus.publish_async(Event("first", {}))
+        bus.subscribe(lambda event: received.append("second"))
+        await bus.publish_async(Event("second", {}))
+        return received
+
+    assert asyncio.run(run()) == ["first", "second", "second"]
