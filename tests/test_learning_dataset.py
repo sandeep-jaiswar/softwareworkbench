@@ -56,6 +56,13 @@ def test_dspy_proposal_fingerprint_does_not_use_object_address():
     assert first.proposal_id == second.proposal_id
 
 
+def test_learning_api_is_exported_from_package():
+    from softwareworkbench import DspyOfflineLearner, LearningProposal
+
+    assert DspyOfflineLearner is not None
+    assert LearningProposal is not None
+
+
 def test_learning_dataset_does_not_cross_pair_concurrent_runs():
     events = (
         Event("decision.made", {"run_id": "a", "decision": {"action": "inspect"}}),
