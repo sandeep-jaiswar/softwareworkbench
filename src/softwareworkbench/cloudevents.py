@@ -18,13 +18,18 @@ def to_cloudevent(event: Event, *, source: str = "softwareworkbench") -> dict[st
 
 def from_cloudevent(document: dict[str, Any]) -> Event:
     required = {"specversion", "id", "source", "type", "subject", "data"}
-    if not required.issubset(document) or document["specversion"] != "1.0":
+    if not isinstance(document, dict) or not required.issubset(document) or document["specversion"] != "1.0":
         raise ValueError("invalid CloudEvent")
+    if any(not isinstance(document[field], str) or not document[field].strip()
+           for field in ("id", "source", "type", "subject")):
+        raise ValueError("invalid CloudEvent identity attributes")
     try:
         sequence = int(document["subject"])
         payload = document["data"]
     except (TypeError, ValueError) as exc:
         raise ValueError("invalid CloudEvent subject or data") from exc
+    if sequence < 1 or str(sequence) != document["subject"]:
+        raise ValueError("invalid CloudEvent sequence")
     if not isinstance(payload, dict):
         raise ValueError("CloudEvent data must be an object")
     event = Event(document["type"], payload, sequence, document["id"])
