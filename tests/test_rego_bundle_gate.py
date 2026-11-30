@@ -36,3 +36,9 @@ def test_rego_bundle_directory_digest_is_order_independent_and_detects_changes(t
     assert digest == RegoBundle(bundle).digest()
     (bundle / "nested" / "a.json").write_text('{"version":2}\n', encoding="utf-8")
     assert RegoBundle(bundle).digest() != digest
+
+
+def test_default_rego_policy_declares_backward_compatible_attempt_default():
+    from pathlib import Path
+    policy = (Path(__file__).parents[1] / "policies" / "default.rego").read_text(encoding="utf-8")
+    assert 'object.get(input, "max_attempts", 3)' in policy
