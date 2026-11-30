@@ -1,0 +1,46 @@
+"""OpenAI Chat Completions implementation provider."""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+import json
+import urllib.request
+
+from .controls import TokenBudget
+from .runtime import Decision
+
+
+class OpenAIProvider:
+    def __init__(self, api_key: str, model: str = "gpt-4o-mini", *,
+                 base_url: str = "https://api.openai.com", budget: TokenBudget | None = None,
+                 transport: Callable[[str, bytes, dict[str, str]], bytes] | None = None) -> None:
+        self.api_key = api_key
+        self.model = model
+        self.base_url = base_url.rstrip("/")
+        self.budget = budget or TokenBudget(4096, 1024)
+        self.transport = transport or self._request
+
+    @staticmethod
+    def _request(url: str, body: bytes, headers: dict[str, str]) -> bytes:
+        request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read()
+
+    def implement(self, decision: Decision) -> dict[str, Any]:
+        body = {"model": self.model, "temperature": 0, "max_tokens": self.budget.output_tokens,
+                "response_format": {"type": "json_object"}, "messages": [
+                    {"role": "system", "content": "Return one JSON object only. Do not add markdown."},
+                    {"role": "user", "content": json.dumps({"action": decision.action,
+                                                                "arguments": decision.arguments}, sort_keys=True)},
+                ]}
+        headers = {"content-type": "application/json", "authorization": f"Bearer {self.api_key}"}
+        raw = self.transport(f"{self.base_url}/v1/chat/completions", json.dumps(body, sort_keys=True).encode(), headers)
+        try:
+            content = json.loads(raw)["choices"][0]["message"]["content"]
+            result = json.loads(content) if isinstance(content, str) else content
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("OpenAI response is not valid structured output") from exc
+        if not isinstance(result, dict):
+            raise ValueError("OpenAI output must be an object")
+        return result
+

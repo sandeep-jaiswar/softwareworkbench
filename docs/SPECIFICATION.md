@@ -69,7 +69,8 @@ The runtime must support replay.
 44. Providers SHALL support deterministic input and output token-budget enforcement.
 45. OpenAI-compatible providers SHALL be reusable for Qwen3 and other compatible models.
 46. The framework SHALL provide an Anthropic Messages implementation adapter.
-47. The framework SHALL provide a dependency-free CLI for capability checks and prompt normalization.
+47. The framework SHALL provide an OpenAI Chat Completions implementation adapter.
+48. The framework SHALL provide a dependency-free CLI for capability checks and prompt normalization.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
