@@ -220,6 +220,8 @@ The configuration factory SHALL preserve declared fallback providers, result
 verification, and ODRL tool policies.
 The composition API SHALL provide first-class LangChain and LangGraph decision
 constructors without making either dependency mandatory for the core runtime.
+The asynchronous facade SHALL promote those constructors to `ainvoke` adapters
+when the supplied runnable or graph provides an asynchronous boundary.
 TOML configuration SHALL support ODRL policies under `odrl.policies`.
 TOML configuration SHALL expose the bounded self-healing limit as
 `runtime.max_attempts`.

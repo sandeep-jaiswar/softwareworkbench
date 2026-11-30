@@ -139,6 +139,20 @@ def test_workbench_async_can_enforce_provider_result_contract():
     assert [event.kind for event in events].count("effect.failed") == 3
 
 
+def test_workbench_async_promotes_langgraph_decision_adapter():
+    class Graph:
+        async def ainvoke(self, state):
+            return {"decision": {"action": "finish", "arguments": {},
+                                  "rationale": "Async graph completed.",
+                                  "policy_version": "rego-v1"}}
+
+    async def run():
+        workbench = SoftwareWorkbench.from_langgraph(Provider(), Graph())
+        return await workbench.run_async("goal")
+
+    assert asyncio.run(run()).completed
+
+
 def test_workbench_async_selects_context_before_manifest_creation():
     from softwareworkbench.controls import ContextItem, TokenBudget
 

@@ -299,6 +299,13 @@ class SoftwareWorkbench:
             async_engine = AsyncOpaCliDecisionEngine(
                 self.engine.policy_file, self.engine.query, binary=self.engine.binary,
                 runner=self.engine.runner, expected_digest=self.engine.expected_digest)
+        else:
+            from .adapters import (AsyncLangChainDecisionEngine, AsyncLangGraphDecisionEngine,
+                                   LangChainDecisionEngine, LangGraphDecisionEngine)
+            if isinstance(self.engine, LangChainDecisionEngine):
+                async_engine = AsyncLangChainDecisionEngine(self.engine.runnable)
+            elif isinstance(self.engine, LangGraphDecisionEngine):
+                async_engine = AsyncLangGraphDecisionEngine(self.engine.graph)
         provider = self.provider
         fallbacks = self.fallback_providers
         if self.result_verifier is not None:
