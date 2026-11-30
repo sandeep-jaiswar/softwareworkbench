@@ -114,3 +114,20 @@ def test_async_tool_authorization_offloads_synchronous_odrl_engine():
     }, lambda _: "ok"))
     assert asyncio.run(tools.call_tool_async("probe", {})).ok
     assert odrl_thread[0] != loop_thread
+
+
+def test_async_tool_authorization_awaits_hybrid_odrl_result():
+    import asyncio
+
+    class Semantic:
+        def odrl_authorize(self, request, policy):
+            async def result():
+                return True
+            return result()
+
+    tools = ToolRegistry(ToolPolicy(["probe"]), semantic=Semantic(),
+                         odrl_policies={"probe": {"permission": [{}]}})
+    tools.register(ToolSpec("probe", "Probe", {
+        "type": "object", "properties": {}, "required": []
+    }, lambda _: "ok"))
+    assert asyncio.run(tools.call_tool_async("probe", {})).ok

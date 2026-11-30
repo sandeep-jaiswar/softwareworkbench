@@ -108,6 +108,8 @@ class ToolRegistry:
         else:
             allowed = await asyncio.to_thread(
                 authorize, {"tool": name, "arguments": arguments}, self.odrl_policies[name])
+        if inspect.isawaitable(allowed):
+            allowed = await allowed
         if not allowed:
             raise PermissionError(f"ODRL policy denied tool: {name}")
 
