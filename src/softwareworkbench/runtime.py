@@ -13,6 +13,7 @@ from copy import deepcopy
 from typing import Any, Callable, Protocol
 import threading
 from .controls import RunManifest, TokenBudget
+from .redaction import redact
 
 
 def canonical(value: Any) -> str:
@@ -27,7 +28,7 @@ class Event:
     event_id: str = ""
 
     def seal(self, sequence: int) -> "Event":
-        payload = json.loads(canonical(deepcopy(self.payload)))
+        payload = json.loads(canonical(redact(deepcopy(self.payload))))
         body = {"kind": self.kind, "payload": payload, "sequence": sequence}
         digest = sha256(canonical(body).encode()).hexdigest()
         return Event(self.kind, payload, sequence, digest)

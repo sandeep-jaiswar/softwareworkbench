@@ -24,6 +24,7 @@ from .anthropic import AnthropicProvider
 from .openai import OpenAIProvider
 from .usage import Usage, UsageTrackingProvider
 from .async_runtime import AsyncAgentRuntime
+from .redaction import redact
 
 __all__ = ["AgentRuntime", "Decision", "Event", "EventLog", "ExecutionState", "JsonlEventLog",
            "OpaCliDecisionEngine", "OpaHttpDecisionEngine", "RegoFixtureEngine", "OpenAICompatibleProvider", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
@@ -45,4 +46,5 @@ __all__ += ["AnthropicProvider"]
 __all__ += ["OpenAIProvider"]
 __all__ += ["Usage", "UsageTrackingProvider"]
 __all__ += ["AsyncAgentRuntime"]
+__all__ += ["redact"]
 
