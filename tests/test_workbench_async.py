@@ -41,3 +41,19 @@ def test_workbench_async_run_awaits_async_bus_consumers():
 
     received = asyncio.run(run())
     assert received[-1] == "run.completed"
+
+
+def test_workbench_calls_async_tools_without_blocking():
+    async def run():
+        workbench = SoftwareWorkbench(Provider(), allowed_tools=("echo",))
+
+        async def echo(_):
+            return "ok"
+
+        from softwareworkbench.tools import ToolSpec
+        workbench.register_tool(ToolSpec("echo", "Echo", {
+            "type": "object", "properties": {}, "required": []
+        }, echo))
+        return await workbench.call_tool_async("echo", {})
+
+    assert asyncio.run(run()).as_dict() == {"name": "echo", "ok": True, "output": "ok"}

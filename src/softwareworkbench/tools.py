@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
+import inspect
 
 from .controls import ToolPolicy
 from .runtime import Event, canonical
@@ -70,6 +71,29 @@ class ToolRegistry:
             spec = self._tools[name]
             self._validate(spec.input_schema, arguments)
             output = spec.handler(arguments)
+            canonical(output)
+            result = ToolResult(name, True, output=output)
+            self._emit("tool.succeeded", result.as_dict())
+            return result
+        except Exception as exc:
+            result = ToolResult(name, False, error=type(exc).__name__)
+            self._emit("tool.failed", result.as_dict())
+            return result
+
+    async def call_tool_async(self, name: str, arguments: dict[str, Any]) -> ToolResult:
+        """Call a registered tool while awaiting an async handler when needed."""
+        self._emit("tool.called", {"name": name, "arguments": arguments})
+        try:
+            self.policy.authorize(name)
+            if name in self.odrl_policies:
+                if self.semantic is None or not self.semantic.odrl_authorize(
+                        {"tool": name, "arguments": arguments}, self.odrl_policies[name]):
+                    raise PermissionError(f"ODRL policy denied tool: {name}")
+            spec = self._tools[name]
+            self._validate(spec.input_schema, arguments)
+            output = spec.handler(arguments)
+            if inspect.isawaitable(output):
+                output = await output
             canonical(output)
             result = ToolResult(name, True, output=output)
             self._emit("tool.succeeded", result.as_dict())

@@ -103,6 +103,9 @@ class SoftwareWorkbench:
     def call_tool(self, name: str, arguments: dict[str, Any]):
         return self.tools.call_tool(name, arguments)
 
+    async def call_tool_async(self, name: str, arguments: dict[str, Any]):
+        return await self.tools.call_tool_async(name, arguments)
+
     def replay(self, *, run_id: str | None = None):
         return ExecutionReplayer().replay(self.log.all(), run_id=run_id)
 
