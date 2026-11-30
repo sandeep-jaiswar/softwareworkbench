@@ -42,3 +42,16 @@ def test_workbench_exposes_configured_semantic_toolchain():
     workbench = SoftwareWorkbench(Provider(), semantic=SemanticToolchain(odrl=lambda request, policy: request == policy))
     assert workbench.authorize("request", "request") is True
     assert workbench.provenance("run", {"x": 1}).prov_o()
+
+
+def test_workbench_proposes_learning_from_committed_history():
+    class Optimizer:
+        def compile(self, program, trainset):
+            return {"program": program, "examples": len(trainset)}
+
+    workbench = SoftwareWorkbench(Provider(), policy_version="rego-v9")
+    workbench.run("goal")
+    proposal = workbench.propose_learning(Optimizer(), "program", lambda _: 0.9)
+    assert proposal.source_policy == "rego-v9"
+    assert proposal.dataset_version.startswith("dataset-v1-")
+    assert proposal.evidence

@@ -10,7 +10,7 @@ from .mcp import McpServer
 from .runtime import AgentRuntime, DecisionEngine, EventLog, ImplementationProvider
 from .tools import ToolRegistry, ToolSpec
 from .inspection import RunInspector
-from .learning import LearningDataset
+from .learning import DspyOfflineLearner, LearningDataset
 from .specification import normalize_prompt
 from .semantic import SemanticToolchain
 from .capabilities import available as available_capabilities
@@ -90,6 +90,14 @@ class SoftwareWorkbench:
 
     def learning_dataset(self) -> LearningDataset:
         return LearningDataset.from_events(self.log.all())
+
+    def propose_learning(self, optimizer: Any, program: Any, evaluator: Any,
+                         *, evidence: tuple[Any, ...] = ()):
+        """Create an approval-gated DSPy proposal from committed run history."""
+        dataset = self.learning_dataset()
+        source_evidence = list(evidence) + [{"event_id": event_id} for event_id in dataset.source_event_ids]
+        return DspyOfflineLearner(optimizer, evaluator=evaluator).propose(
+            program, dataset, source_policy=self.policy_version, evidence=source_evidence)
 
     def validate(self, model: Any, value: Any) -> Any:
         return self.semantic.pydantic(model, value)

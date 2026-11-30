@@ -114,6 +114,7 @@ The runtime must support replay.
 88. Async provider routing SHALL preserve declared failover order and token-budget enforcement.
 89. Durable receipt commits SHALL serialize the file write and remain idempotent on repeat.
 90. Learning proposal writes SHALL be synchronized and flushed before returning.
+91. The composition API SHALL create DSPy proposals from committed history with policy and evidence bindings.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
