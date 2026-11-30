@@ -61,3 +61,20 @@ def test_toml_config_rejects_incomplete_opa_cli_config():
         assert "policy.file" in str(error)
     else:
         raise AssertionError("incomplete OPA CLI configuration was accepted")
+
+
+def test_configured_opa_http_is_non_blocking_for_async_runs():
+    import asyncio
+    import json
+
+    def transport(url, body):
+        return json.dumps({"result": {
+            "action": "implement", "arguments": {},
+            "rationale": "OPA decision.", "policy_version": "rego-v1",
+        }}).encode()
+
+    config = WorkbenchConfig(policy_engine="opa-http", opa_endpoint="http://opa")
+    workbench = SoftwareWorkbench.from_config(Provider(), config)
+    workbench.engine.transport = transport
+    state = asyncio.run(workbench.run_async("goal"))
+    assert state.completed

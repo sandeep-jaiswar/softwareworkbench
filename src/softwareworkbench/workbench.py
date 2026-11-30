@@ -13,7 +13,8 @@ from .events import (AsyncEventReplayDispatcher, AsyncInMemoryEventBus,
 from .mcp import McpServer
 from .runtime import AgentRuntime, DecisionEngine, Event, EventLog, ImplementationProvider
 from .storage import JsonlEventLog
-from .rego import OpaCliDecisionEngine, OpaHttpDecisionEngine
+from .rego import (AsyncOpaCliDecisionEngine, AsyncOpaHttpDecisionEngine,
+                   OpaCliDecisionEngine, OpaHttpDecisionEngine)
 from .tools import ToolRegistry, ToolSpec
 from .inspection import RunInspector
 from .learning import DspyOfflineLearner, LearningDataset
@@ -125,7 +126,15 @@ class SoftwareWorkbench:
             tools=self.allowed_tools, inputs=facts).run_id
         self._last_run_id = run_id
         token = self._run_context.set(run_id)
-        runtime = AsyncAgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
+        async_engine = self.engine
+        if isinstance(self.engine, OpaHttpDecisionEngine):
+            async_engine = AsyncOpaHttpDecisionEngine(
+                self.engine.endpoint, self.engine.policy_path, transport=self.engine.transport)
+        elif isinstance(self.engine, OpaCliDecisionEngine):
+            async_engine = AsyncOpaCliDecisionEngine(
+                self.engine.policy_file, self.engine.query, binary=self.engine.binary,
+                runner=self.engine.runner, expected_digest=self.engine.expected_digest)
+        runtime = AsyncAgentRuntime(self.provider, engine=async_engine, log=self.log, bus=self.bus,
                                     model_name=self.model_name, policy_version=self.policy_version,
                                     token_budget=self.token_budget,
                                     enforce_policy_version=self.enforce_policy_version,
