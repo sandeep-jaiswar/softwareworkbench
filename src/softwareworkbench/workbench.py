@@ -22,6 +22,7 @@ from .anthropic import AnthropicProvider
 from .tools import ToolRegistry, ToolSpec
 from .inspection import RunInspector
 from .learning import DspyOfflineLearner, LearningDataset
+from .cloudevents import CloudEventPublisher
 from .specification import normalize_prompt
 from .semantic import SemanticToolchain
 from .capabilities import available as available_capabilities
@@ -243,6 +244,12 @@ class SoftwareWorkbench:
 
     async def replay_events_async(self) -> int:
         return await AsyncEventReplayDispatcher(self.bus).dispatch(self.log.all())
+
+    def connect_cloud_events(self, sink: Any, *, source: str = "softwareworkbench") -> CloudEventPublisher:
+        """Publish every committed bus event as a CloudEvents 1.0 document."""
+        publisher = CloudEventPublisher(sink, source=source)
+        self.bus.subscribe(publisher.publish)
+        return publisher
 
     def inspect(self, *, run_id: str | None = None):
         return RunInspector().inspect(self.log.all(), run_id=run_id)

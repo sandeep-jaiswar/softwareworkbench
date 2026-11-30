@@ -78,6 +78,17 @@ def test_workbench_replays_committed_events_to_consumers():
     assert received == list(workbench.log.all())
 
 
+def test_workbench_connects_committed_events_to_cloud_events():
+    received = []
+    workbench = SoftwareWorkbench(Provider())
+    publisher = workbench.connect_cloud_events(received.append, source="urn:test")
+    workbench.run("goal")
+    assert publisher.source == "urn:test"
+    assert len(received) == len(workbench.log.all())
+    assert received[0]["id"] == workbench.log.all()[0].event_id
+    assert received[0]["source"] == "urn:test"
+
+
 def test_workbench_normalizes_raw_prompt_before_execution():
     workbench = SoftwareWorkbench(Provider())
     state = workbench.run_prompt("Build an invoice workflow.")

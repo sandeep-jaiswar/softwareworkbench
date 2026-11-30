@@ -193,6 +193,8 @@ Durable event commits SHALL run outside the asynchronous event loop.
 The `FailoverProvider` supports ordered provider recovery for implementation effects.
 The runtime provides CloudEvents 1.0 conversion for committed events.
 The runtime provides a synchronous and asynchronous CloudEvents publisher boundary.
+The composition API SHALL provide a first-class subscription that publishes every
+committed bus event through that CloudEvents boundary.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.
 The run manifest includes an input fingerprint so different inputs cannot share a run identity.
 Replay and inspection select the latest run by default or an explicit run ID.
