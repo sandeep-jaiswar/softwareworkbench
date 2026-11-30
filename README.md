@@ -38,6 +38,9 @@ before execution.
 Every workbench also registers the built-in semantic tools for Pydantic, SHACL,
 SPARQL, SWRL, ODRL, and PROV-O. Add their stable names to `runtime.tools` to
 authorize them through the same registry and MCP boundary.
+Use `register_pydantic_model(name, model)` and `register_semantic_graph(name,
+graph)` when serialized tool calls need stable references to local models or RDF
+graphs.
 OPA decisions can invoke an authorized registered tool with action `tool` and
 arguments `{"name": "...", "arguments": {...}}`; the result becomes a fact only
 after the tool lifecycle succeeds.
