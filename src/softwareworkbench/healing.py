@@ -27,7 +27,7 @@ class SelfHealer:
             return RepairAction("stop", attempt, "attempt-limit")
         if error_type in {"TimeoutError", "ConnectionError"}:
             return RepairAction("retry", attempt, error_type)
-        if error_type in {"ValueError", "TypeError"}:
+        if error_type in {"ValueError", "TypeError", "TokenBudgetExceeded"}:
             return RepairAction("reduce_context", attempt, error_type)
         return RepairAction("switch_provider", attempt, error_type)
 

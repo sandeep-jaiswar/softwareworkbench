@@ -22,6 +22,7 @@ def test_self_healer_only_returns_known_bounded_actions():
     healer = SelfHealer(max_attempts=2)
     assert healer.validate(healer.plan("TimeoutError", 1)).name == "retry"
     assert healer.plan("ValueError", 1).name == "reduce_context"
+    assert healer.plan("TokenBudgetExceeded", 1).name == "reduce_context"
     assert healer.plan("RuntimeError", 2).name == "stop"
 
 
