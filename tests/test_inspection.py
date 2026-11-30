@@ -1,5 +1,5 @@
 from softwareworkbench.inspection import RunInspector
-from softwareworkbench.runtime import AgentRuntime, EventLog
+from softwareworkbench.runtime import AgentRuntime, Decision, EventLog
 from softwareworkbench.usage import UsageTrackingProvider
 
 
@@ -23,3 +23,13 @@ def test_run_inspector_derives_awareness_from_events():
     assert report.input_tokens > 0
     assert report.output_tokens > 0
     assert report.usage_estimated is True
+
+
+def test_run_inspector_counts_decision_failures():
+    class Engine:
+        def decide(self, state):
+            raise ConnectionError("OPA unavailable")
+
+    runtime = AgentRuntime(Provider(), engine=Engine())
+    runtime.run("goal")
+    assert RunInspector().inspect(runtime.log.all()).decision_failures == 3

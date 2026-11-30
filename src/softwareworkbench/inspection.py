@@ -31,6 +31,7 @@ class RunReport:
     input_tokens: int = 0
     output_tokens: int = 0
     usage_estimated: bool = True
+    decision_failures: int = 0
 
 
 class RunInspector:
@@ -46,7 +47,7 @@ class RunInspector:
         decisions: list[str] = []
         traces: list[DecisionTrace] = []
         repairs: list[str] = []
-        succeeded = failed = 0
+        succeeded = failed = decision_failures = 0
         completed = False
         attempts = 0
         input_tokens = output_tokens = 0
@@ -68,6 +69,8 @@ class RunInspector:
                 usage_estimated = usage_estimated and bool(usage.get("estimated", True))
             elif event.kind == "effect.failed":
                 failed += 1
+            elif event.kind == "decision.failed":
+                decision_failures += 1
             elif event.kind == "run.completed":
                 completed = bool(event.payload["completed"])
                 attempts = int(event.payload["attempts"])
@@ -76,5 +79,6 @@ class RunInspector:
         manifest = started.get("manifest", {})
         return RunReport(started["goal"], started["run_id"], manifest.get("model", ""),
                          manifest.get("policy_version", ""), tuple(decisions), tuple(traces), tuple(repairs),
-                         succeeded, failed, completed, attempts, input_tokens, output_tokens, usage_estimated)
+                         succeeded, failed, completed, attempts, input_tokens, output_tokens, usage_estimated,
+                         decision_failures)
 
