@@ -218,6 +218,8 @@ transition so that only one concurrent approval can succeed.
 Event-log snapshots SHALL use the same synchronization boundary as appends.
 The configuration factory SHALL preserve declared fallback providers, result
 verification, and ODRL tool policies.
+The composition API SHALL provide first-class LangChain and LangGraph decision
+constructors without making either dependency mandatory for the core runtime.
 TOML configuration SHALL support ODRL policies under `odrl.policies`.
 TOML configuration SHALL expose the bounded self-healing limit as
 `runtime.max_attempts`.

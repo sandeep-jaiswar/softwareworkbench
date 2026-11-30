@@ -67,6 +67,18 @@ class SoftwareWorkbench:
         if include_semantic_tools:
             self._register_semantic_tools()
 
+    @classmethod
+    def from_langchain(cls, provider: ImplementationProvider, runnable: Any, **kwargs: Any) -> "SoftwareWorkbench":
+        """Compose a workbench with a LangChain Runnable decision boundary."""
+        from .adapters import LangChainDecisionEngine
+        return cls(provider, engine=LangChainDecisionEngine(runnable), **kwargs)
+
+    @classmethod
+    def from_langgraph(cls, provider: ImplementationProvider, graph: Any, **kwargs: Any) -> "SoftwareWorkbench":
+        """Compose a workbench with a compiled LangGraph decision boundary."""
+        from .adapters import LangGraphDecisionEngine
+        return cls(provider, engine=LangGraphDecisionEngine(graph), **kwargs)
+
     def _register_semantic_tools(self) -> None:
         """Expose the built-in semantic operations through the normal tool boundary."""
         schemas = {

@@ -21,6 +21,26 @@ def test_workbench_composes_run_tools_mcp_and_replay():
     assert {"echo", "pydantic.validate", "prov-o.provenance"} <= names
 
 
+def test_workbench_has_langgraph_composition_constructor():
+    class Graph:
+        def invoke(self, state):
+            return {"action": "finish", "arguments": {},
+                    "rationale": "Graph completed.", "policy_version": "rego-v1"}
+
+    workbench = SoftwareWorkbench.from_langgraph(Provider(), Graph())
+    assert workbench.run("goal").completed
+
+
+def test_workbench_has_langchain_composition_constructor():
+    class Runnable:
+        def invoke(self, state):
+            return {"action": "finish", "arguments": {},
+                    "rationale": "Runnable completed.", "policy_version": "rego-v1"}
+
+    workbench = SoftwareWorkbench.from_langchain(Provider(), Runnable())
+    assert workbench.run("goal").completed
+
+
 def test_semantic_tools_use_the_registered_boundary():
     workbench = SoftwareWorkbench(Provider(), allowed_tools=("odrl.authorize",))
     result = workbench.call_tool("odrl.authorize", {"request": {"id": 1}, "policy": {}})

@@ -41,6 +41,8 @@ authorize them through the same registry and MCP boundary.
 
 Application code can use `SoftwareWorkbench` to compose the provider, Rego engine,
 event log, tools, MCP server, and replay support behind one framework API.
+Use `SoftwareWorkbench.from_langchain()` or `.from_langgraph()` for first-class
+decision composition with either ecosystem.
 Use `connect_cloud_events()` to attach a CloudEvents 1.0 sink to the committed
 event bus.
 Pass `result_verifier=ResultVerifier(...)` to enforce the provider result contract
