@@ -163,3 +163,24 @@ def test_runnable_adapter_normalizes_scalar_output():
     result = RunnableProvider(Runnable()).implement(Decision("inspect", {}, "inspect"))
     assert result == {"result": "observed"}
 
+
+def test_runtime_tool_decision_uses_registered_executor_before_provider():
+    calls = []
+
+    def execute(name, arguments):
+        calls.append((name, arguments))
+        return type("ToolResult", (), {"ok": True, "output": {"value": 3}})()
+
+    class Engine:
+        def decide(self, state):
+            if "output" not in state.facts:
+                return Decision("tool", {"name": "echo", "arguments": {"x": 1}}, "Use the tool.", "rego-v1")
+            return Decision("finish", {}, "The tool completed.", "rego-v1")
+
+    runtime = AgentRuntime(lambda _: {"unexpected": True}, engine=Engine(),
+                           tool_executor=execute)
+    state = runtime.run("goal")
+    assert state.completed and state.facts == {"tool": "echo", "output": {"value": 3}}
+    assert calls == [("echo", {"x": 1})]
+    assert runtime.log.all()[2].payload["provider"] == "tool-registry"
+

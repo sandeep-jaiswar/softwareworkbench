@@ -100,6 +100,28 @@ def test_async_runtime_awaits_awaitable_returned_by_sync_adapter():
     assert state.completed
 
 
+def test_async_runtime_tool_decision_awaits_registered_executor():
+    calls = []
+
+    async def execute(name, arguments):
+        calls.append((name, arguments))
+        return type("ToolResult", (), {"ok": True, "output": {"value": 3}})()
+
+    class Engine:
+        async def decide(self, state):
+            if "output" not in state.facts:
+                return Decision("tool", {"name": "echo", "arguments": {"x": 1}}, "Use the tool.", "rego-v1")
+            return Decision("finish", {}, "The tool completed.", "rego-v1")
+
+    async def run():
+        return await AsyncAgentRuntime(lambda _: {"unexpected": True}, engine=Engine(),
+                                       tool_executor=execute).run("goal")
+
+    state = asyncio.run(run())
+    assert state.completed and state.facts["output"] == {"value": 3}
+    assert calls == [("echo", {"x": 1})]
+
+
 def test_async_runtime_rejects_both_decision_boundaries():
     with pytest.raises(ValueError):
         AsyncAgentRuntime(Provider(), engine=Engine(), decide=lambda _: None)

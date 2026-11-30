@@ -33,7 +33,8 @@ class AsyncAgentRuntime:
                  log: EventLog | None = None, bus: Any | None = None, policy_version: str = "rego-v1",
                  model_name: str | None = None, token_budget: TokenBudget | None = None,
                  healer: SelfHealer | None = None, enforce_policy_version: bool = False,
-                 tools: tuple[str, ...] = (), fallback_providers: tuple[Any, ...] = ()) -> None:
+                 tools: tuple[str, ...] = (), fallback_providers: tuple[Any, ...] = (),
+                 tool_executor: Any | None = None) -> None:
         if engine is not None and decide is not None:
             raise ValueError("provide decide or engine, not both")
         if engine is None:
@@ -52,7 +53,22 @@ class AsyncAgentRuntime:
         self.healer = healer or SelfHealer()
         self.enforce_policy_version = enforce_policy_version
         self.tools = tuple(sorted(set(tools)))
+        self.tool_executor = tool_executor
         self._run_id: str | None = None
+
+    async def _execute_tool(self, decision: Decision) -> dict[str, Any]:
+        if self.tool_executor is None:
+            raise RuntimeError("tool decision requires a configured tool executor")
+        name = decision.arguments.get("name")
+        arguments = decision.arguments.get("arguments", {})
+        if not isinstance(name, str) or not name:
+            raise ValueError("tool decision requires a non-empty name")
+        if not isinstance(arguments, dict):
+            raise TypeError("tool decision arguments must be an object")
+        result = await _invoke_nonblocking(self.tool_executor, name, arguments)
+        if hasattr(result, "ok") and not result.ok:
+            raise PermissionError(getattr(result, "error", None) or "tool execution failed")
+        return {"tool": name, "output": getattr(result, "output", result)}
 
     def _switch_provider(self) -> bool:
         if self._provider_index + 1 >= len(self._providers):
@@ -127,11 +143,14 @@ class AsyncAgentRuntime:
                     break
                 continue
             try:
-                result = await _invoke_nonblocking(self.provider.implement, decision)
+                result = (await self._execute_tool(decision) if decision.action == "tool"
+                          else await _invoke_nonblocking(self.provider.implement, decision))
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)
-                effect = {"action": decision.action, "provider": provider_name(self.provider), "result": result}
+                effect = {"action": decision.action,
+                          "provider": ("tool-registry" if decision.action == "tool"
+                                       else provider_name(self.provider)), "result": result}
                 usage = getattr(self.provider, "last_usage", None)
                 if usage is not None and hasattr(usage, "as_dict"):
                     effect["usage"] = usage.as_dict()

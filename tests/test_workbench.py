@@ -41,6 +41,28 @@ def test_workbench_has_langchain_composition_constructor():
     assert workbench.run("goal").completed
 
 
+def test_workbench_binds_tool_decisions_to_registered_tools():
+    class Engine:
+        def decide(self, state):
+            if "output" not in state.facts:
+                from softwareworkbench.runtime import Decision
+                return Decision("tool", {"name": "echo", "arguments": {}},
+                                "Use the registered tool.", "rego-v1")
+            from softwareworkbench.runtime import Decision
+            return Decision("finish", {}, "The tool completed.", "rego-v1")
+
+    workbench = SoftwareWorkbench(Provider(), engine=Engine(), allowed_tools=("echo",))
+    workbench.register_tool(ToolSpec("echo", "Echo", {
+        "type": "object", "properties": {}, "required": []
+    }, lambda _: {"seen": True}))
+    state = workbench.run("goal")
+    assert state.completed and state.facts["output"] == {"seen": True}
+    assert [event.kind for event in workbench.log.all()] == [
+        "run.started", "decision.made", "tool.called", "tool.succeeded",
+        "effect.succeeded", "decision.made", "run.completed",
+    ]
+
+
 def test_semantic_tools_use_the_registered_boundary():
     workbench = SoftwareWorkbench(Provider(), allowed_tools=("odrl.authorize",))
     result = workbench.call_tool("odrl.authorize", {"request": {"id": 1}, "policy": {}})

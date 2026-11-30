@@ -71,7 +71,7 @@ class Decision:
     policy_version: str = "rego-v1"
 
 
-ALLOWED_ACTIONS = frozenset({"inspect", "implement", "repair", "finish"})
+ALLOWED_ACTIONS = frozenset({"inspect", "implement", "repair", "tool", "finish"})
 
 
 def validate_decision(decision: Decision, *, expected_policy_version: str | None = None) -> Decision:
@@ -110,7 +110,8 @@ class AgentRuntime:
                  bus: Any | None = None, model_name: str | None = None,
                  token_budget: TokenBudget | None = None, policy_version: str = "rego-v1",
                  tools: tuple[str, ...] = (), enforce_policy_version: bool = False,
-                 fallback_providers: tuple[ImplementationProvider, ...] = ()) -> None:
+                 fallback_providers: tuple[ImplementationProvider, ...] = (),
+                 tool_executor: Callable[[str, dict[str, Any]], Any] | None = None) -> None:
         self.provider = provider
         self._providers = (provider, *fallback_providers)
         self._provider_index = 0
@@ -131,7 +132,22 @@ class AgentRuntime:
         self.policy_version = policy_version
         self.tools = tuple(sorted(set(tools)))
         self.enforce_policy_version = enforce_policy_version
+        self.tool_executor = tool_executor
         self._run_id: str | None = None
+
+    def _execute_tool(self, decision: Decision) -> dict[str, Any]:
+        if self.tool_executor is None:
+            raise RuntimeError("tool decision requires a configured tool executor")
+        name = decision.arguments.get("name")
+        arguments = decision.arguments.get("arguments", {})
+        if not isinstance(name, str) or not name:
+            raise ValueError("tool decision requires a non-empty name")
+        if not isinstance(arguments, dict):
+            raise TypeError("tool decision arguments must be an object")
+        result = self.tool_executor(name, arguments)
+        if hasattr(result, "ok") and not result.ok:
+            raise PermissionError(getattr(result, "error", None) or "tool execution failed")
+        return {"tool": name, "output": getattr(result, "output", result)}
 
     def _switch_provider(self) -> bool:
         if self._provider_index + 1 >= len(self._providers):
@@ -205,12 +221,15 @@ class AgentRuntime:
                     break
                 continue
             try:
-                result = self.provider.implement(decision)
+                result = (self._execute_tool(decision) if decision.action == "tool"
+                          else self.provider.implement(decision))
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)
                 usage = getattr(self.provider, "last_usage", None)
-                effect = {"action": decision.action, "provider": provider_name(self.provider), "result": result}
+                effect = {"action": decision.action,
+                          "provider": ("tool-registry" if decision.action == "tool"
+                                       else provider_name(self.provider)), "result": result}
                 if usage is not None and hasattr(usage, "as_dict"):
                     effect["usage"] = usage.as_dict()
                 self._emit(Event("effect.succeeded", effect))

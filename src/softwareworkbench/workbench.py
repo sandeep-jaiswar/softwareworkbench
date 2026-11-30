@@ -256,7 +256,8 @@ class SoftwareWorkbench:
                                token_budget=self.token_budget, tools=self.allowed_tools,
                                enforce_policy_version=self.enforce_policy_version,
                                fallback_providers=fallbacks,
-                               healer=SelfHealer(self.max_attempts))
+                               healer=SelfHealer(self.max_attempts),
+                               tool_executor=self.tools.call_tool)
         try:
             return runtime.run(goal, initial_facts=facts)
         finally:
@@ -320,7 +321,8 @@ class SoftwareWorkbench:
                                     enforce_policy_version=self.enforce_policy_version,
                                     tools=self.allowed_tools,
                                     fallback_providers=fallbacks,
-                                    healer=SelfHealer(self.max_attempts))
+                                    healer=SelfHealer(self.max_attempts),
+                                    tool_executor=self.tools.call_tool_async)
         try:
             return await runtime.run(goal, initial_facts=facts)
         finally:
