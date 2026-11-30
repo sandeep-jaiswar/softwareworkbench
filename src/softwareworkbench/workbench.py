@@ -119,6 +119,15 @@ class SoftwareWorkbench:
 
         return commit()
 
+    def _record_tool_event_sync(self, event: Event) -> None:
+        """Record from a synchronous facade even when a loop is already active."""
+        result = self._record_tool_event(event)
+        if inspect.isawaitable(result):
+            try:
+                asyncio.get_running_loop().create_task(result)
+            except RuntimeError:
+                result.close()
+
     def _record_learning_event(self, event: Event) -> None:
         try:
             loop = asyncio.get_running_loop()
@@ -380,7 +389,7 @@ class SoftwareWorkbench:
 
     def call_semantic_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         """Run one built-in semantic operation through the workbench boundary."""
-        self._record_tool_event(Event("tool.called", {"name": name, "semantic": True}))
+        self._record_tool_event_sync(Event("tool.called", {"name": name, "semantic": True}))
         try:
             if name in self.semantic.operations():
                 self.tools.authorize(name, arguments)
@@ -388,12 +397,12 @@ class SoftwareWorkbench:
             details = {"name": name, "semantic": True, "result_type": type(result).__name__}
             if name == "prov-o.provenance":
                 details["provenance"] = self._semantic_tool_output(result)
-            self._record_tool_event(Event("tool.succeeded", {
+            self._record_tool_event_sync(Event("tool.succeeded", {
                 **details,
             }))
             return result
         except Exception as exc:
-            self._record_tool_event(Event("tool.failed", {
+            self._record_tool_event_sync(Event("tool.failed", {
                 "name": name, "semantic": True, "error": type(exc).__name__,
             }))
             raise

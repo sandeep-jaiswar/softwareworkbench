@@ -223,6 +223,8 @@ bound.
 Run inspection SHALL expose the maximum-attempts bound from the manifest.
 Provider wrappers SHALL not change the model identity used to derive workbench
 run IDs or event correlation.
+Synchronous semantic calls made inside an active event loop SHALL schedule their
+committed lifecycle events without leaking unawaited coroutines.
 PROV-O tool success events SHALL include the canonical activity, entity, and
 `prov_o` relations used for the provenance result.
 Direct semantic-tool calls SHALL use the same allow-list and ODRL authorization

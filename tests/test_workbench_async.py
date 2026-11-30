@@ -104,6 +104,22 @@ def test_workbench_async_semantic_tools_await_lifecycle_consumers():
     assert events == ["tool.called", "tool.succeeded"]
 
 
+def test_sync_semantic_facade_schedules_commits_inside_active_loop():
+    async def run():
+        workbench = SoftwareWorkbench(Provider(), allowed_tools=("odrl.authorize",))
+        result = workbench.call_semantic_tool("odrl.authorize", {
+            "request": {"action": "read"},
+            "policy": {"permission": [{"action": "read"}]},
+        })
+        while len(workbench.log.all()) < 2:
+            await asyncio.sleep(0)
+        return result, [event.kind for event in workbench.log.all()]
+
+    result, kinds = asyncio.run(run())
+    assert result is True
+    assert kinds == ["tool.called", "tool.succeeded"]
+
+
 def test_workbench_async_can_enforce_provider_result_contract():
     import asyncio
     from softwareworkbench.verification import ResultVerifier
