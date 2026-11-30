@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+import inspect
 
 from .runtime import Event
 
@@ -26,4 +27,21 @@ def from_cloudevent(document: dict[str, Any]) -> Event:
     if not isinstance(payload, dict):
         raise ValueError("CloudEvent data must be an object")
     return Event(document["type"], payload, sequence, document["id"])
+
+
+class CloudEventPublisher:
+    """Publish committed events to a sync or async CloudEvents sink."""
+
+    def __init__(self, sink: Any, *, source: str = "softwareworkbench") -> None:
+        self.sink = sink
+        self.source = source
+
+    def publish(self, event: Event) -> Any:
+        return self.sink(to_cloudevent(event, source=self.source))
+
+    async def publish_async(self, event: Event) -> Any:
+        result = self.publish(event)
+        if inspect.isawaitable(result):
+            return await result
+        return result
 

@@ -1,6 +1,6 @@
 import pytest
 
-from softwareworkbench.cloudevents import from_cloudevent, to_cloudevent
+from softwareworkbench.cloudevents import CloudEventPublisher, from_cloudevent, to_cloudevent
 from softwareworkbench.runtime import Event
 
 
@@ -14,3 +14,11 @@ def test_committed_event_round_trips_as_cloud_event():
 def test_cloud_event_requires_core_attributes():
     with pytest.raises(ValueError):
         from_cloudevent({"specversion": "1.0"})
+
+
+def test_cloudevent_publisher_preserves_committed_identity():
+    event = Event("input", {"value": 1}).seal(1)
+    received = []
+    CloudEventPublisher(received.append, source="test").publish(event)
+    assert received[0]["id"] == event.event_id
+    assert received[0]["source"] == "test"

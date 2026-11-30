@@ -25,7 +25,7 @@ from .workbench import SoftwareWorkbench
 from .inspection import DecisionTrace, RunInspector, RunReport
 from .providers import (AllProvidersFailed, AsyncBudgetedProvider, AsyncFailoverProvider,
                         BudgetedProvider, FailoverProvider, TokenBudgetExceeded)
-from .cloudevents import from_cloudevent, to_cloudevent
+from .cloudevents import CloudEventPublisher, from_cloudevent, to_cloudevent
 from .specification import WorkSpecification, normalize_prompt
 from .semantic import ProvenanceRecord, SemanticToolchain
 from .capabilities import available as available_capabilities, require as require_capabilities
@@ -47,7 +47,7 @@ __all__ += ["McpServer"]
 __all__ += ["SoftwareWorkbench"]
 __all__ += ["DecisionTrace", "RunInspector", "RunReport"]
 __all__ += ["AllProvidersFailed", "AsyncBudgetedProvider", "AsyncFailoverProvider", "BudgetedProvider", "FailoverProvider", "TokenBudgetExceeded"]
-__all__ += ["from_cloudevent", "to_cloudevent"]
+__all__ += ["CloudEventPublisher", "from_cloudevent", "to_cloudevent"]
 __all__ += ["WorkSpecification", "normalize_prompt"]
 __all__ += ["ProvenanceRecord", "SemanticToolchain"]
 __all__ += ["available_capabilities", "require_capabilities"]
