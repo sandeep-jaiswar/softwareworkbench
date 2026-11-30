@@ -133,6 +133,7 @@ The runtime must support replay.
 110. OpenAI and Anthropic adapters SHALL provide non-blocking asynchronous execution.
 111. OPA HTTP and CLI decision adapters SHALL provide non-blocking asynchronous execution.
 112. The composition API SHALL optionally persist learning proposals without approving them.
+113. The composition API SHALL expose explicit metric and evidence gates for proposal approval.
 103. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 104. Rejected decisions SHALL be committed with a rejection event and failed run outcome before the error is raised.
 105. Run inspection SHALL report decision rejections separately from decision-engine failures.

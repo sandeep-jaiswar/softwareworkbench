@@ -138,6 +138,12 @@ class SoftwareWorkbench:
             store.put(proposal)
         return proposal
 
+    def approve_learning(self, store: Any, proposal_id: str, *,
+                         minimum_metric: float | None = None,
+                         require_evidence: bool = False):
+        return store.approve(proposal_id, minimum_metric=minimum_metric,
+                             require_evidence=require_evidence)
+
     def validate(self, model: Any, value: Any) -> Any:
         return self.semantic.pydantic(model, value)
 
