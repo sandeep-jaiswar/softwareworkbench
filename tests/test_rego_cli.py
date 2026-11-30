@@ -1,6 +1,7 @@
 import json
+import asyncio
 
-from softwareworkbench.rego import OpaCliDecisionEngine
+from softwareworkbench.rego import AsyncOpaCliDecisionEngine, OpaCliDecisionEngine
 from softwareworkbench.runtime import ExecutionState
 
 
@@ -21,3 +22,18 @@ def test_opa_cli_adapter_passes_input_and_parses_eval_result():
     assert decision.action == "inspect"
     assert "--stdin-input" in calls[0][0]
     assert json.loads(calls[0][1]["input"])["goal"] == "g"
+
+
+def test_async_opa_cli_adapter_preserves_typed_decision():
+    class Completed:
+        stdout = json.dumps({"result": [{"expressions": [{"value": {
+            "action": "finish", "arguments": {},
+            "rationale": "Done.", "policy_version": "rego-v1"}}]}]})
+
+    def runner(command, **kwargs):
+        return Completed()
+
+    async def run():
+        return await AsyncOpaCliDecisionEngine("default.rego", runner=runner).decide(ExecutionState("g"))
+
+    assert asyncio.run(run()).action == "finish"
