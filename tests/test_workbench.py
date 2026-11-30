@@ -113,9 +113,11 @@ def test_workbench_proposes_learning_from_committed_history(tmp_path):
     assert proposal.dataset_version.startswith("dataset-v1-")
     assert proposal.evidence
     assert store.latest(proposal.proposal_id).status == "proposed"
+    assert any(event.kind == "learning.proposed" for event in workbench.log.all())
     approved = workbench.approve_learning(store, proposal.proposal_id,
                                           minimum_metric=0.9, require_evidence=True)
     assert approved.status == "approved"
+    assert any(event.kind == "learning.approved" for event in workbench.log.all())
 
 
 def test_workbench_can_replay_and_inspect_an_explicit_run():

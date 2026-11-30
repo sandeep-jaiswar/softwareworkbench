@@ -72,6 +72,15 @@ class SoftwareWorkbench:
 
         return commit()
 
+    def _record_learning_event(self, event: Event) -> None:
+        committed = self.log.append(event)
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self.bus.publish(committed)
+            return
+        loop.create_task(self.bus.publish_async(committed))
+
     @classmethod
     def from_config(cls, provider: ImplementationProvider | None, config: WorkbenchConfig,
                     *, engine: DecisionEngine | None = None, log: EventLog | None = None,
@@ -215,13 +224,16 @@ class SoftwareWorkbench:
             program, dataset, source_policy=self.policy_version, evidence=source_evidence)
         if store is not None:
             store.put(proposal)
+        self._record_learning_event(Event("learning.proposed", proposal.record()))
         return proposal
 
     def approve_learning(self, store: Any, proposal_id: str, *,
                          minimum_metric: float | None = None,
                          require_evidence: bool = False):
-        return store.approve(proposal_id, minimum_metric=minimum_metric,
-                             require_evidence=require_evidence)
+        approved = store.approve(proposal_id, minimum_metric=minimum_metric,
+                                 require_evidence=require_evidence)
+        self._record_learning_event(Event("learning.approved", approved.record()))
+        return approved
 
     def validate(self, model: Any, value: Any) -> Any:
         return self.semantic.pydantic(model, value)

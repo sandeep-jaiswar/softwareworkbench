@@ -144,6 +144,7 @@ The runtime must support replay.
 `run.started`, `decision.made`, `decision.failed`, `decision.rejected`,
 `effect.succeeded`, `effect.failed`, `run.repair_requested`, `run.completed`,
 `tool.called`, `tool.succeeded`, and `tool.failed` are the event types.
+Learning lifecycle events are `learning.proposed` and `learning.approved`.
 
 ## Acceptance criteria
 
