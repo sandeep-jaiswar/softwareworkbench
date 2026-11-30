@@ -40,6 +40,14 @@ class McpServer:
             return None
         return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
+    def handle_message(self, message: dict[str, Any] | list[dict[str, Any]]) -> dict[str, Any] | list[dict[str, Any]] | None:
+        if isinstance(message, list):
+            if not message:
+                return self._error(None, -32600, "Invalid Request")
+            responses = [response for request in message if (response := self.handle(request)) is not None]
+            return responses or None
+        return self.handle(message)
+
     def _call(self, params: dict[str, Any]) -> dict[str, Any]:
         name = params.get("name")
         arguments = params.get("arguments", {})
@@ -59,7 +67,7 @@ class McpServer:
             if not line.strip():
                 continue
             request = json.loads(line)
-            response = self.handle(request)
+            response = self.handle_message(request)
             if response is not None:
                 writer.write(canonical(response) + "\n")
                 writer.flush()
@@ -70,7 +78,7 @@ class McpServer:
             return 400, {"content-type": "application/json"}, json.dumps(
                 self._error(None, -32600, "MCP protocol version is required")).encode()
         try:
-            response = self.handle(json.loads(body))
+            response = self.handle_message(json.loads(body))
         except (TypeError, ValueError, json.JSONDecodeError):
             return 400, {"content-type": "application/json"}, json.dumps(
                 self._error(None, -32600, "Invalid JSON-RPC body")).encode()
