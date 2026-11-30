@@ -11,6 +11,14 @@ def test_context_selection_is_priority_ordered_and_budgeted():
     assert estimate_tokens("abcd") == 1
 
 
+def test_context_selection_is_stable_for_duplicate_keys():
+    selector = ContextSelector()
+    budget = TokenBudget(2, 1)
+    first = selector.select((ContextItem("same", "z", 1), ContextItem("same", "a", 1)), budget)
+    second = selector.select((ContextItem("same", "a", 1), ContextItem("same", "z", 1)), budget)
+    assert first == second
+
+
 def test_tool_policy_rejects_undeclared_tools():
     policy = ToolPolicy(["search"])
     policy.authorize("search")

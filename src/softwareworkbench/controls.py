@@ -38,7 +38,7 @@ class ContextSelector:
     def select(self, items: Iterable[ContextItem], budget: TokenBudget) -> tuple[ContextItem, ...]:
         selected: list[ContextItem] = []
         used = 0
-        for item in sorted(items, key=lambda value: (-value.priority, value.key)):
+        for item in sorted(items, key=lambda value: (-value.priority, value.key, value.text)):
             cost = estimate_tokens(item.text)
             if used + cost <= budget.input_tokens:
                 selected.append(item)
