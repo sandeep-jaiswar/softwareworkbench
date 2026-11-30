@@ -47,7 +47,9 @@ softwareworkbench specify "Build an invoice workflow."
 ```
 
 Runtime controls can be loaded from [`examples/softwareworkbench.toml`](examples/softwareworkbench.toml)
-with `WorkbenchConfig.from_toml()` and `SoftwareWorkbench.from_config()`.
+with `WorkbenchConfig.from_toml()` and `SoftwareWorkbench.from_config()`. The same
+configuration can select a durable JSONL event log and an OPA HTTP or CLI policy
+engine.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for component ownership,
 execution flow, invariants, and deployment profiles.

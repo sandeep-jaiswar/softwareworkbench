@@ -3,7 +3,11 @@ model = "Qwen/Qwen3-8B"
 policy_version = "rego-v1"
 enforce_policy_version = true
 tools = ["search"]
+event_log = "./var/softwareworkbench-events.jsonl"
 
 [runtime.token_budget]
 input = 4096
 output = 1024
+
+[policy]
+engine = "fixture"
