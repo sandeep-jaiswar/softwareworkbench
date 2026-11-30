@@ -57,7 +57,8 @@ class LearningDataset:
             elif run_id in pending and pending[run_id] and event.kind in {"effect.succeeded", "effect.failed"}:
                 example = {"decision": pending[run_id].popleft(), "outcome": event.kind,
                                  "result": event.payload.get("result"),
-                                 "error": event.payload.get("error")}
+                                 "error": event.payload.get("error"),
+                                 "provider": event.payload.get("provider")}
                 if run_id:
                     example["run_id"] = run_id
                 examples.append(example)

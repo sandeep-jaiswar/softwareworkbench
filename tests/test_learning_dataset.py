@@ -78,3 +78,11 @@ def test_learning_dataset_pairs_multiple_steps_in_one_run_in_order():
     )
     dataset = LearningDataset.from_events(events)
     assert [item["decision"]["action"] for item in dataset.examples] == ["inspect", "implement"]
+
+
+def test_learning_dataset_preserves_provider_identity():
+    dataset = LearningDataset.from_events((
+        Event("decision.made", {"run_id": "run", "decision": {"action": "implement"}}),
+        Event("effect.failed", {"run_id": "run", "provider": "Primary", "error": "RuntimeError"}),
+    ))
+    assert dataset.examples[0]["provider"] == "Primary"
