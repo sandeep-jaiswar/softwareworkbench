@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import tomllib
 
@@ -28,6 +28,7 @@ class WorkbenchConfig:
     provider_kind: str = "custom"
     provider_base_url: str | None = None
     provider_api_key_env: str | None = None
+    odrl_policies: dict[str, object] = field(default_factory=dict)
 
     @classmethod
     def from_toml(cls, path: str | Path) -> "WorkbenchConfig":
@@ -42,6 +43,9 @@ class WorkbenchConfig:
                 event_log = str((Path(path).parent / event_log_path).resolve())
         policy = data.get("policy", {})
         provider = data.get("provider", {})
+        odrl_policies = data.get("odrl", {}).get("policies", {})
+        if not isinstance(odrl_policies, dict):
+            raise ValueError("odrl.policies must be a table")
         opa_policy_file = policy.get("file")
         if opa_policy_file is not None:
             opa_policy_path = Path(str(opa_policy_file))
@@ -65,6 +69,7 @@ class WorkbenchConfig:
             provider_kind=str(provider.get("kind", cls.provider_kind)),
             provider_base_url=str(provider["base_url"]) if "base_url" in provider else None,
             provider_api_key_env=str(provider["api_key_env"]) if "api_key_env" in provider else None,
+            odrl_policies=dict(odrl_policies),
         )
 
     @property

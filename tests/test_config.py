@@ -78,6 +78,15 @@ def test_relative_opa_policy_file_is_resolved_from_config_directory(tmp_path):
     assert config.opa_policy_file == str((tmp_path / "policies" / "default.rego").resolve())
 
 
+def test_toml_config_loads_odrl_policies(tmp_path):
+    config_path = tmp_path / "config.toml"
+    config_path.write_text(
+        '[odrl.policies.echo]\npermission = [{tool = "echo", arguments = {allowed = true}}]\n',
+        encoding="utf-8")
+    config = WorkbenchConfig.from_toml(config_path)
+    assert config.odrl_policies["echo"]["permission"][0]["arguments"]["allowed"] is True
+
+
 def test_reference_configuration_declares_local_provider():
     from pathlib import Path
 

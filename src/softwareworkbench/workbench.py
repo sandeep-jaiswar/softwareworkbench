@@ -183,7 +183,7 @@ class SoftwareWorkbench:
                    enforce_policy_version=config.enforce_policy_version,
                    fallback_providers=fallback_providers,
                    result_verifier=result_verifier,
-                   odrl_policies=odrl_policies)
+                   odrl_policies=(config.odrl_policies if odrl_policies is None else odrl_policies))
 
     def register_tool(self, spec: ToolSpec) -> "SoftwareWorkbench":
         self.tools.register(spec)
