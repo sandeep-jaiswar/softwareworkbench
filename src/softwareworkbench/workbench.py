@@ -114,13 +114,17 @@ class SoftwareWorkbench:
         return commit()
 
     def _record_learning_event(self, event: Event) -> None:
-        committed = self.log.append(event)
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
+            committed = self.log.append(event)
             self.bus.publish(committed)
             return
-        loop.create_task(self.bus.publish_async(committed))
+        loop.create_task(self._record_learning_event_async(event))
+
+    async def _record_learning_event_async(self, event: Event) -> None:
+        committed = await asyncio.to_thread(self.log.append, event)
+        await self.bus.publish_async(committed)
 
     @classmethod
     def from_config(cls, provider: ImplementationProvider | None, config: WorkbenchConfig,
@@ -291,13 +295,17 @@ class SoftwareWorkbench:
     def learning_dataset(self) -> LearningDataset:
         return LearningDataset.from_events(self.log.all())
 
+    def _build_learning_proposal(self, optimizer: Any, program: Any, evaluator: Any,
+                                 evidence: tuple[Any, ...]) -> Any:
+        dataset = self.learning_dataset()
+        source_evidence = list(evidence) + [{"event_id": event_id} for event_id in dataset.source_event_ids]
+        return DspyOfflineLearner(optimizer, evaluator=evaluator).propose(
+            program, dataset, source_policy=self.policy_version, evidence=source_evidence)
+
     def propose_learning(self, optimizer: Any, program: Any, evaluator: Any,
                          *, evidence: tuple[Any, ...] = (), store: Any | None = None):
         """Create an approval-gated DSPy proposal from committed run history."""
-        dataset = self.learning_dataset()
-        source_evidence = list(evidence) + [{"event_id": event_id} for event_id in dataset.source_event_ids]
-        proposal = DspyOfflineLearner(optimizer, evaluator=evaluator).propose(
-            program, dataset, source_policy=self.policy_version, evidence=source_evidence)
+        proposal = self._build_learning_proposal(optimizer, program, evaluator, evidence)
         if store is not None:
             store.put(proposal)
         self._record_learning_event(Event("learning.proposed", proposal.record()))
@@ -309,6 +317,26 @@ class SoftwareWorkbench:
         approved = store.approve(proposal_id, minimum_metric=minimum_metric,
                                  require_evidence=require_evidence)
         self._record_learning_event(Event("learning.approved", approved.record()))
+        return approved
+
+    async def propose_learning_async(self, optimizer: Any, program: Any, evaluator: Any,
+                                     *, evidence: tuple[Any, ...] = (), store: Any | None = None):
+        """Create and durably publish a DSPy proposal without blocking the event loop."""
+        proposal = await asyncio.to_thread(
+            self._build_learning_proposal, optimizer, program, evaluator, evidence)
+        if store is not None:
+            await asyncio.to_thread(store.put, proposal)
+        await self._record_learning_event_async(Event("learning.proposed", proposal.record()))
+        return proposal
+
+    async def approve_learning_async(self, store: Any, proposal_id: str, *,
+                                     minimum_metric: float | None = None,
+                                     require_evidence: bool = False):
+        """Approve and durably publish a DSPy proposal without blocking the event loop."""
+        approved = await asyncio.to_thread(
+            store.approve, proposal_id, minimum_metric=minimum_metric,
+            require_evidence=require_evidence)
+        await self._record_learning_event_async(Event("learning.approved", approved.record()))
         return approved
 
     def validate(self, model: Any, value: Any) -> Any:

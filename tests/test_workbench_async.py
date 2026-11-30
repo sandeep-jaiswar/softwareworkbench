@@ -137,6 +137,32 @@ def test_workbench_async_selects_context_before_manifest_creation():
     assert state.facts["context"][0]["key"] == "high"
 
 
+def test_async_learning_approval_publishes_lifecycle_event(tmp_path):
+    from softwareworkbench.learning import LearningProposalStore
+
+    class SyncProvider:
+        def implement(self, decision):
+            return {"facts": "seen"} if decision.action == "inspect" else {"answer": "done"}
+
+    class Optimizer:
+        def compile(self, program, trainset):
+            return {"program": program, "examples": len(trainset)}
+
+    async def run():
+        workbench = SoftwareWorkbench(SyncProvider())
+        workbench.run("goal")
+        store = LearningProposalStore(tmp_path / "proposals.jsonl")
+        proposal = await workbench.propose_learning_async(
+            Optimizer(), "program", lambda _: 0.9, store=store)
+        approved = await workbench.approve_learning_async(
+            store, proposal.proposal_id, minimum_metric=0.9, require_evidence=True)
+        return approved, [event.kind for event in workbench.log.all()]
+
+    approved, kinds = asyncio.run(run())
+    assert approved.status == "approved"
+    assert kinds[-2:] == ["learning.proposed", "learning.approved"]
+
+
 def test_overlapping_async_runs_keep_tool_events_correlated():
     async def run():
         gate = asyncio.Event()
