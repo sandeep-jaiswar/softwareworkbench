@@ -15,6 +15,7 @@ from .specification import normalize_prompt
 from .semantic import SemanticToolchain
 from .capabilities import available as available_capabilities
 from .config import WorkbenchConfig
+from .async_runtime import AsyncAgentRuntime
 
 
 class SoftwareWorkbench:
@@ -61,6 +62,12 @@ class SoftwareWorkbench:
         facts = dict(initial_facts or {})
         facts["work_specification"] = specification.render()
         return self.run(specification.purpose, initial_facts=facts)
+
+    async def run_async(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
+        runtime = AsyncAgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
+                                    model_name=self.model_name, policy_version=self.policy_version,
+                                    token_budget=self.token_budget)
+        return await runtime.run(goal, initial_facts=initial_facts)
 
     def mcp_server(self) -> McpServer:
         return McpServer(self.tools)

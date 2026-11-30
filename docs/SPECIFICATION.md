@@ -81,6 +81,7 @@ The runtime must support replay.
 55. OPA CLI evaluation SHALL support verification of the expected Rego bundle digest.
 56. Event delivery SHALL support asynchronous consumers without changing event identity.
 57. The framework SHALL provide an asynchronous runtime with the same event and replay contracts.
+58. The composition API SHALL expose asynchronous execution.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
@@ -140,6 +141,7 @@ ExecutionReplayer verifies sequence and content integrity before replay.
 OpaCliDecisionEngine can verify the Rego bundle digest before evaluation.
 AsyncInMemoryEventBus supports awaitable consumers with the same event envelope.
 AsyncAgentRuntime supports awaitable decision engines and implementation providers.
+SoftwareWorkbench exposes the async runtime through `run_async`.
 Package extras install LangChain, LangGraph, semantic engines, and DSPy.
 Capability discovery reports which optional engines are available.
 `WorkbenchConfig` loads model, policy, tools, and token budgets from TOML.
