@@ -25,6 +25,7 @@ def test_opa_engine_sends_explicit_input_and_reads_decision():
     assert decision.action == "inspect"
     assert calls[0][0].endswith("/v1/data/softwareworkbench/decision")
     assert calls[0][1]["input"]["goal"] == "x"
+    assert calls[0][1]["input"]["max_attempts"] == 3
 
 
 def test_async_opa_http_engine_preserves_decision_contract():

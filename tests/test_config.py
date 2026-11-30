@@ -107,6 +107,12 @@ def test_toml_config_selects_opa_http_engine(tmp_path):
     assert workbench.engine.__class__.__name__ == "OpaHttpDecisionEngine"
 
 
+def test_toml_config_propagates_max_attempts_to_opa_engine():
+    config = WorkbenchConfig(policy_engine="opa-http", opa_endpoint="http://opa", max_attempts=7)
+    workbench = SoftwareWorkbench.from_config(Provider(), config)
+    assert workbench.engine.max_attempts == 7
+
+
 def test_toml_config_rejects_incomplete_opa_cli_config():
     config = WorkbenchConfig(policy_engine="opa-cli")
     try:

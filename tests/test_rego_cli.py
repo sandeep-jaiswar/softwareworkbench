@@ -23,6 +23,7 @@ def test_opa_cli_adapter_passes_input_and_parses_eval_result():
     assert decision.action == "inspect"
     assert "--stdin-input" in calls[0][0]
     assert json.loads(calls[0][1]["input"])["goal"] == "g"
+    assert json.loads(calls[0][1]["input"])["max_attempts"] == 3
 
 
 def test_async_opa_cli_adapter_preserves_typed_decision():
