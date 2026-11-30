@@ -177,11 +177,13 @@ class SoftwareWorkbench:
         configured_provider = provider
         if configured_provider is None:
             kind = config.provider_kind
-            if kind in {"qwen3", "vllm-qwen3", "sglang-qwen3"}:
+            if kind in {"qwen3", "vllm", "sglang", "vllm-qwen3", "sglang-qwen3"}:
                 if not config.provider_base_url:
                     raise ValueError(f"{kind} provider requires provider.base_url")
                 provider_types = {
                     "qwen3": Qwen3Provider,
+                    "vllm": VllmQwen3Provider,
+                    "sglang": SglangQwen3Provider,
                     "vllm-qwen3": VllmQwen3Provider,
                     "sglang-qwen3": SglangQwen3Provider,
                 }

@@ -223,6 +223,8 @@ constructors without making either dependency mandatory for the core runtime.
 The asynchronous facade SHALL promote those constructors to `ainvoke` adapters
 when the supplied runnable or graph provides an asynchronous boundary.
 TOML configuration SHALL support ODRL policies under `odrl.policies`.
+Provider configuration SHALL accept `qwen3`, `vllm`, and `sglang` kinds for
+OpenAI-compatible local execution.
 TOML configuration SHALL expose the bounded self-healing limit as
 `runtime.max_attempts`.
 The run manifest and run identity SHALL include the configured maximum-attempts

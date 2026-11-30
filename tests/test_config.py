@@ -125,6 +125,16 @@ def test_toml_config_constructs_qwen_provider_without_credentials(tmp_path):
     assert workbench.provider.__class__.__name__ == "Qwen3Provider"
 
 
+def test_config_factory_constructs_vllm_and_sglang_aliases():
+    for kind, expected in (("vllm", "VllmQwen3Provider"),
+                           ("sglang", "SglangQwen3Provider"),
+                           ("vllm-qwen3", "VllmQwen3Provider"),
+                           ("sglang-qwen3", "SglangQwen3Provider")):
+        config = WorkbenchConfig(provider_kind=kind, provider_base_url="http://local")
+        workbench = SoftwareWorkbench.from_config(None, config)
+        assert workbench.provider.__class__.__name__ == expected
+
+
 def test_toml_config_requires_named_api_key_environment_variable(monkeypatch):
     config = WorkbenchConfig(provider_kind="openai", provider_api_key_env="SW_TEST_KEY")
     monkeypatch.delenv("SW_TEST_KEY", raising=False)
