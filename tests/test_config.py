@@ -45,6 +45,25 @@ def test_configured_workbench_can_use_durable_event_log(tmp_path):
     assert len(workbench.log.all()) == len(JsonlEventLog(path).all())
 
 
+def test_config_factory_preserves_fallback_and_safety_controls():
+    from softwareworkbench.verification import ResultVerifier
+
+    class Fallback:
+        def implement(self, decision):
+            return {"answer": "fallback"}
+
+    config = WorkbenchConfig(tools=("echo",))
+    verifier = ResultVerifier({"answer": str})
+    workbench = SoftwareWorkbench.from_config(
+        Provider(), config, fallback_providers=(Fallback(),),
+        result_verifier=verifier,
+        odrl_policies={"echo": {"permission": [{"tool": "echo", "arguments": {"allowed": True}}]}},
+    )
+    assert workbench.fallback_providers[0].__class__.__name__ == "Fallback"
+    assert workbench.result_verifier is verifier
+    assert workbench.tools.odrl_policies["echo"]
+
+
 def test_relative_event_log_is_resolved_from_config_directory(tmp_path):
     config_path = tmp_path / "config.toml"
     config_path.write_text('[runtime]\nevent_log = "var/events.jsonl"\n', encoding="utf-8")

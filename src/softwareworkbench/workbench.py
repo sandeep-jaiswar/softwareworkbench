@@ -129,7 +129,10 @@ class SoftwareWorkbench:
     @classmethod
     def from_config(cls, provider: ImplementationProvider | None, config: WorkbenchConfig,
                     *, engine: DecisionEngine | None = None, log: EventLog | None = None,
-                    semantic: SemanticToolchain | None = None) -> "SoftwareWorkbench":
+                    semantic: SemanticToolchain | None = None,
+                    fallback_providers: tuple[Any, ...] = (),
+                    result_verifier: ResultVerifier | None = None,
+                    odrl_policies: dict[str, Any] | None = None) -> "SoftwareWorkbench":
         configured_provider = provider
         if configured_provider is None:
             kind = config.provider_kind
@@ -177,7 +180,10 @@ class SoftwareWorkbench:
         return cls(configured_provider, engine=configured_engine, log=configured_log, model_name=config.model,
                    policy_version=config.policy_version, token_budget=config.token_budget,
                    allowed_tools=config.tools, semantic=semantic,
-                   enforce_policy_version=config.enforce_policy_version)
+                   enforce_policy_version=config.enforce_policy_version,
+                   fallback_providers=fallback_providers,
+                   result_verifier=result_verifier,
+                   odrl_policies=odrl_policies)
 
     def register_tool(self, spec: ToolSpec) -> "SoftwareWorkbench":
         self.tools.register(spec)
