@@ -17,6 +17,18 @@ def test_workbench_composes_run_tools_mcp_and_replay():
     assert workbench.mcp_server().handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"][0]["name"] == "echo"
 
 
+def test_workbench_binds_tool_events_to_its_log_and_bus():
+    workbench = SoftwareWorkbench(Provider(), allowed_tools=("echo",))
+    received = []
+    workbench.bus.subscribe(received.append)
+    workbench.register_tool(ToolSpec("echo", "Echo", {
+        "type": "object", "properties": {}, "required": []
+    }, lambda _: "ok"))
+    assert workbench.call_tool("echo", {}).ok
+    assert [event.kind for event in workbench.log.all()] == ["tool.called", "tool.succeeded"]
+    assert [event.kind for event in received] == ["tool.called", "tool.succeeded"]
+
+
 def test_workbench_normalizes_raw_prompt_before_execution():
     workbench = SoftwareWorkbench(Provider())
     state = workbench.run_prompt("Build an invoice workflow.")

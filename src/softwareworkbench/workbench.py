@@ -36,7 +36,12 @@ class SoftwareWorkbench:
         self.allowed_tools = allowed_tools
         self.enforce_policy_version = enforce_policy_version
         self.semantic = semantic or SemanticToolchain()
-        self.tools = ToolRegistry(ToolPolicy(allowed_tools), semantic=self.semantic)
+        self.tools = ToolRegistry(ToolPolicy(allowed_tools), semantic=self.semantic,
+                                  event_sink=self._record_tool_event)
+
+    def _record_tool_event(self, event: Any) -> None:
+        committed = self.log.append(event)
+        self.bus.publish(committed)
 
     @classmethod
     def from_config(cls, provider: ImplementationProvider, config: WorkbenchConfig,
@@ -72,6 +77,9 @@ class SoftwareWorkbench:
 
     def mcp_server(self) -> McpServer:
         return McpServer(self.tools)
+
+    def call_tool(self, name: str, arguments: dict[str, Any]):
+        return self.tools.call_tool(name, arguments)
 
     def replay(self):
         return ExecutionReplayer().replay(self.log.all())
