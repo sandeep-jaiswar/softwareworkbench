@@ -56,6 +56,14 @@ def test_registered_graph_names_are_resolved_for_swrl_calls():
     }) == {"role": "admin", "can_read": True}
 
 
+def test_serialized_swrl_calls_can_set_a_positive_round_bound():
+    toolchain = SemanticToolchain(graphs={"facts": {"role": "admin"}})
+    with pytest.raises(ValueError, match="max_rounds"):
+        toolchain.call("swrl.infer", {
+            "graph": "facts", "rules": [], "max_rounds": 0,
+        })
+
+
 def test_invalid_odrl_result_is_explicit():
     with pytest.raises(TypeError, match="bool"):
         SemanticToolchain(odrl=lambda request, policy: "maybe").odrl_authorize({}, {})

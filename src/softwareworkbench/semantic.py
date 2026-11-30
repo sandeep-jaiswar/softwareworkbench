@@ -94,7 +94,8 @@ class SemanticToolchain:
             "sparql.query": lambda: self.sparql(
                 self._resolve_graph(arguments["graph"]), arguments["query"]),
             "swrl.infer": lambda: self.swrl_infer(
-                self._resolve_graph(arguments["graph"]), arguments["rules"]),
+                self._resolve_graph(arguments["graph"]), arguments["rules"],
+                max_rounds=arguments.get("max_rounds", 16)),
             "odrl.authorize": lambda: self.odrl_authorize(arguments["request"], arguments["policy"]),
             "prov-o.provenance": lambda: self.provenance(arguments["activity"], arguments["payload"]),
         }

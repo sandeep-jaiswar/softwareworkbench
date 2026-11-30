@@ -104,7 +104,10 @@ class SoftwareWorkbench:
             "shacl.validate": ({"data_graph", "shapes_graph"},
                                 {"data_graph": {}, "shapes_graph": {}, "options": {}}),
             "sparql.query": ({"graph", "query"}, {"graph": {}, "query": {"type": "string"}}),
-            "swrl.infer": ({"graph", "rules"}, {"graph": {}, "rules": {}}),
+            "swrl.infer": ({"graph", "rules"}, {
+                "graph": {}, "rules": {}, "max_rounds": {"type": "integer",
+                                                               "minimum": 1},
+            }),
             "odrl.authorize": ({"request", "policy"}, {"request": {}, "policy": {}}),
             "prov-o.provenance": ({"activity", "payload"},
                                    {"activity": {"type": "string"}, "payload": {}}),
