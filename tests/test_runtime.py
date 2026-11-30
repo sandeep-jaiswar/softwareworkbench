@@ -93,6 +93,21 @@ def test_decision_engine_failure_is_recorded_and_bounded():
     assert runtime.log.all()[-2].payload["action"] == "stop"
 
 
+def test_decision_failure_applies_context_repair_before_retry():
+    seen = []
+
+    class Engine:
+        def decide(self, state):
+            seen.append(state.facts["context"])
+            if len(seen) == 1:
+                raise ValueError("context too large")
+            return Decision("finish", {}, "Done.", "rego-v1")
+
+    state = AgentRuntime(Provider(), engine=Engine()).run("goal", initial_facts={"context": [1, 2, 3, 4]})
+    assert state.completed
+    assert seen == [[1, 2, 3, 4], [1, 2]]
+
+
 def test_jsonl_log_rejects_tampering(tmp_path):
     path = tmp_path / "events.jsonl"
     log = JsonlEventLog(path)
