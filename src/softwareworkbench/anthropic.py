@@ -12,6 +12,7 @@ from .controls import TokenBudget, estimate_tokens
 from .providers import TokenBudgetExceeded
 from .runtime import Decision
 from .usage import usage_from_response
+from .structured import decode_json_content
 
 
 def _anthropic_base_url(base_url: str) -> str:
@@ -60,7 +61,7 @@ class AnthropicProvider:
             raise TokenBudgetExceeded("provider-reported token budget exceeded")
         try:
             content = response["content"][0]["text"]
-            result = json.loads(content) if isinstance(content, str) else content
+            result = decode_json_content(content)
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise ValueError("Anthropic response is not valid structured output") from exc
         if not isinstance(result, dict):

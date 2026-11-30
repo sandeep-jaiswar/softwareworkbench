@@ -33,6 +33,16 @@ def test_async_openai_provider_preserves_result():
     assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}
 
 
+def test_openai_adapter_accepts_reasoning_and_fenced_json():
+    def transport(url, body, headers):
+        return json.dumps({"choices": [{"message": {
+            "content": "<think>Check.</think>\n```json\n{\"answer\":\"ok\"}\n```"
+        }}]}).encode()
+
+    provider = OpenAIProvider("test-key", transport=transport)
+    assert provider.implement(Decision("implement", {}, "facts")) == {"answer": "ok"}
+
+
 def test_openai_adapter_enforces_input_budget_before_transport():
     called = []
 

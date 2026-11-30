@@ -46,6 +46,15 @@ def test_anthropic_adapter_accepts_base_url_with_v1_suffix():
     assert calls == ["http://anthropic/v1/messages"]
 
 
+def test_anthropic_adapter_accepts_reasoning_and_fenced_json():
+    def transport(url, body, headers):
+        return json.dumps({"content": [{"type": "text", "text":
+            "<think>Check.</think>\n```json\n{\"answer\":\"ok\"}\n```"}]}).encode()
+
+    provider = AnthropicProvider("test-key", transport=transport)
+    assert provider.implement(Decision("implement", {}, "facts")) == {"answer": "ok"}
+
+
 def test_anthropic_adapter_enforces_input_budget_before_transport():
     called = []
 

@@ -6,37 +6,19 @@ from typing import Any, Callable
 import asyncio
 import json
 import inspect
-import re
 import urllib.request
 
 from .runtime import Decision
 from .controls import TokenBudget, estimate_tokens
 from .providers import TokenBudgetExceeded
 from .usage import usage_from_response
+from .structured import decode_json_content
 
 
 def _openai_compatible_base_url(base_url: str) -> str:
     """Accept either an endpoint host or an endpoint that already includes /v1."""
     normalized = base_url.rstrip("/")
     return normalized if normalized.lower().endswith("/v1") else normalized + "/v1"
-
-
-def _decode_json_content(content: Any) -> Any:
-    """Remove optional Qwen reasoning markup before strict JSON decoding."""
-    if not isinstance(content, str):
-        return content
-    text = re.sub(r"<think>.*?</think>", "", content, flags=re.DOTALL | re.IGNORECASE).strip()
-    if text.startswith("```") and text.endswith("```"):
-        text = text[3:-3].strip()
-        if text.lower().startswith("json"):
-            text = text[4:].lstrip()
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        start, end = text.find("{"), text.rfind("}")
-        if start < 0 or end <= start:
-            raise
-        return json.loads(text[start:end + 1])
 
 
 class OpenAICompatibleProvider:
@@ -69,7 +51,7 @@ class OpenAICompatibleProvider:
             raise TokenBudgetExceeded("provider-reported token budget exceeded")
         try:
             content = response["choices"][0]["message"]["content"]
-            result = _decode_json_content(content)
+            result = decode_json_content(content)
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise ValueError("OpenAI-compatible response is not valid structured output") from exc
         if not isinstance(result, dict):
@@ -125,7 +107,7 @@ class AsyncOpenAICompatibleProvider:
             raise TokenBudgetExceeded("provider-reported token budget exceeded")
         try:
             content = response["choices"][0]["message"]["content"]
-            result = _decode_json_content(content)
+            result = decode_json_content(content)
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise ValueError("OpenAI-compatible response is not valid structured output") from exc
         if not isinstance(result, dict):
