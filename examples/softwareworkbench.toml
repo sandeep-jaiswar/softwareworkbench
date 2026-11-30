@@ -1,0 +1,8 @@
+[runtime]
+model = "Qwen/Qwen3-8B"
+policy_version = "rego-v1"
+tools = ["search"]
+
+[runtime.token_budget]
+input = 4096
+output = 1024

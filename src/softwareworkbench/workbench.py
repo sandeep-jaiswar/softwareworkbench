@@ -14,6 +14,7 @@ from .learning import LearningDataset
 from .specification import normalize_prompt
 from .semantic import SemanticToolchain
 from .capabilities import available as available_capabilities
+from .config import WorkbenchConfig
 
 
 class SoftwareWorkbench:
@@ -33,6 +34,14 @@ class SoftwareWorkbench:
         self.token_budget = token_budget
         self.allowed_tools = allowed_tools
         self.semantic = semantic or SemanticToolchain()
+
+    @classmethod
+    def from_config(cls, provider: ImplementationProvider, config: WorkbenchConfig,
+                    *, engine: DecisionEngine | None = None, log: EventLog | None = None,
+                    semantic: SemanticToolchain | None = None) -> "SoftwareWorkbench":
+        return cls(provider, engine=engine, log=log, model_name=config.model,
+                   policy_version=config.policy_version, token_budget=config.token_budget,
+                   allowed_tools=config.tools, semantic=semantic)
 
     def register_tool(self, spec: ToolSpec) -> "SoftwareWorkbench":
         self.tools.register(spec)
