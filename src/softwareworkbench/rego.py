@@ -13,6 +13,7 @@ import urllib.request
 import subprocess
 
 from .runtime import Decision, ExecutionState
+from .bundle import RegoBundle
 
 
 def decision_from_result(result: dict[str, Any]) -> Decision:
@@ -69,13 +70,16 @@ class OpaCliDecisionEngine:
     """Evaluate a Rego bundle with the official ``opa eval`` CLI."""
 
     def __init__(self, policy_file: str, query: str = "data.softwareworkbench.decision.decision", *,
-                 binary: str = "opa", runner: Any | None = None) -> None:
+                 binary: str = "opa", runner: Any | None = None, expected_digest: str | None = None) -> None:
         self.policy_file = policy_file
         self.query = query
         self.binary = binary
         self.runner = runner or subprocess.run
+        self.expected_digest = expected_digest
 
     def decide(self, state: ExecutionState) -> Decision:
+        if self.expected_digest is not None:
+            RegoBundle(self.policy_file).verify(self.expected_digest)
         input_data = {"goal": state.goal, "facts": state.facts,
                       "attempts": state.attempts, "completed": state.completed}
         completed = self.runner([self.binary, "eval", "--format=json", "--data", self.policy_file,
