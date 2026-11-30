@@ -466,6 +466,7 @@ class SoftwareWorkbench:
         self._record_tool_event_sync(Event("tool.called", {"name": name, "semantic": True}))
         try:
             if name in self.semantic.operations():
+                self.tools.validate_arguments(name, arguments)
                 self.tools.authorize(name, arguments)
             result = self.semantic.call(name, arguments)
             details = {"name": name, "semantic": True, "result_type": type(result).__name__}
@@ -491,6 +492,7 @@ class SoftwareWorkbench:
         await emit(Event("tool.called", {"name": name, "semantic": True}))
         try:
             if name in self.semantic.operations():
+                self.tools.validate_arguments(name, arguments)
                 await self.tools.authorize_async(name, arguments)
             result = await asyncio.to_thread(self.semantic.call, name, arguments)
             details = {"name": name, "semantic": True, "result_type": type(result).__name__}

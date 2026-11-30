@@ -290,6 +290,15 @@ def test_semantic_tool_failures_are_committed():
     assert [event.kind for event in workbench.log.all()] == ["tool.called", "tool.failed"]
 
 
+def test_semantic_facade_validates_registered_tool_schema_before_execution():
+    workbench = SoftwareWorkbench(Provider(), allowed_tools=("prov-o.provenance",))
+    with pytest.raises(TypeError, match="activity"):
+        workbench.call_semantic_tool("prov-o.provenance", {
+            "activity": 42, "payload": {},
+        })
+    assert workbench.log.all()[-1].payload["error"] == "TypeError"
+
+
 def test_semantic_tool_boundary_enforces_allow_list():
     workbench = SoftwareWorkbench(Provider())
     with pytest.raises(PermissionError):
