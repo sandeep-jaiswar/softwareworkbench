@@ -198,6 +198,8 @@ The runtime provides CloudEvents 1.0 conversion for committed events.
 The runtime provides a synchronous and asynchronous CloudEvents publisher boundary.
 The composition API SHALL provide a first-class subscription that publishes every
 committed bus event through that CloudEvents boundary.
+CloudEvents received at the framework boundary SHALL verify the committed event
+ID against the event type, sequence, and content before acceptance.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.
 The run manifest includes an input fingerprint so different inputs cannot share a run identity.
 Replay and inspection select the latest run by default or an explicit run ID.

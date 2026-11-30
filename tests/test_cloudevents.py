@@ -16,6 +16,14 @@ def test_cloud_event_requires_core_attributes():
         from_cloudevent({"specversion": "1.0"})
 
 
+def test_cloud_event_rejects_tampered_committed_content():
+    event = Event("input", {"value": 1}).seal(1)
+    document = to_cloudevent(event)
+    document["data"]["value"] = 2
+    with pytest.raises(ValueError, match="event ID"):
+        from_cloudevent(document)
+
+
 def test_cloudevent_publisher_preserves_committed_identity():
     event = Event("input", {"value": 1}).seal(1)
     received = []
