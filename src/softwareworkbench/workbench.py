@@ -59,13 +59,18 @@ class SoftwareWorkbench:
         run_id = self._run_context.get() or self._last_run_id
         if run_id is not None and "run_id" not in event.payload:
             event = type(event)(event.kind, {**event.payload, "run_id": run_id})
-        committed = self.log.append(event)
         try:
             asyncio.get_running_loop()
         except RuntimeError:
+            committed = self.log.append(event)
             self.bus.publish(committed)
             return None
-        return self.bus.publish_async(committed)
+
+        async def commit() -> None:
+            committed = await asyncio.to_thread(self.log.append, event)
+            await self.bus.publish_async(committed)
+
+        return commit()
 
     @classmethod
     def from_config(cls, provider: ImplementationProvider | None, config: WorkbenchConfig,

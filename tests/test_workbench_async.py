@@ -2,6 +2,7 @@ import asyncio
 
 from softwareworkbench.workbench import SoftwareWorkbench
 from softwareworkbench.tools import ToolSpec
+from softwareworkbench.storage import JsonlEventLog
 
 
 class Provider:
@@ -66,6 +67,21 @@ def test_workbench_calls_async_tools_without_blocking():
     result, events = asyncio.run(run())
     assert result.as_dict() == {"name": "echo", "ok": True, "output": "ok"}
     assert events == ["tool.called", "tool.succeeded"]
+
+
+def test_workbench_async_tool_events_offload_durable_commits(tmp_path):
+    async def run():
+        workbench = SoftwareWorkbench(
+            Provider(), allowed_tools=("echo",),
+            log=JsonlEventLog(tmp_path / "events.jsonl"),
+        )
+        from softwareworkbench.tools import ToolSpec
+        workbench.register_tool(ToolSpec("echo", "Echo", {
+            "type": "object", "properties": {}, "required": []
+        }, lambda _: "ok"))
+        return await workbench.call_tool_async("echo", {})
+
+    assert asyncio.run(run()).ok
 
 
 def test_workbench_async_semantic_tools_await_lifecycle_consumers():
