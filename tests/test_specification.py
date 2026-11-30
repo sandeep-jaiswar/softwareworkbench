@@ -29,3 +29,12 @@ UNKNOWN: tax jurisdiction""")
     assert specification.constraints == ("no network",)
     assert specification.acceptance == ("total is correct",)
     assert specification.unknowns == ("tax jurisdiction",)
+
+
+def test_normalization_reports_deterministic_controlled_language_review():
+    specification = normalize_prompt("Build simple invoice stuff and then send it quickly.")
+    assert specification.review == (
+        "replace vague terms: quickly, simple, stuff",
+        "split multiple actions into separate requirements",
+    )
+    assert "REVIEW: replace vague terms" in specification.render()

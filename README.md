@@ -45,7 +45,9 @@ Use `connect_cloud_events()` to attach a CloudEvents 1.0 sink to the committed
 event bus.
 
 Use `normalize_prompt()` to turn an unstructured request into a reviewable work
-specification before execution.
+specification before execution. The result includes deterministic review notes for
+vague terms, overlong purposes, and multiple actions; the original purpose is not
+silently rewritten.
 
 ```powershell
 softwareworkbench capabilities

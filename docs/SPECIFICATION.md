@@ -78,6 +78,9 @@ The runtime must support replay.
 52. Tool calls SHALL support ODRL authorization in addition to the allow-list.
 53. Production runs SHALL be able to fail closed when decision policy versions differ.
 54. Replay SHALL verify event sequence and content hashes before state reconstruction.
+55. Prompt normalization SHALL report deterministic controlled-language review notes
+    for vague terms, overlong purposes, and multiple actions. It SHALL NOT silently
+    change the user request.
 55. OPA CLI evaluation SHALL support verification of the expected Rego bundle digest.
 56. Event delivery SHALL support asynchronous consumers without changing event identity.
 57. The framework SHALL provide an asynchronous runtime with the same event and replay contracts.

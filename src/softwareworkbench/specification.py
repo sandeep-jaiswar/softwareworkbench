@@ -14,6 +14,7 @@ class WorkSpecification:
     constraints: tuple[str, ...]
     acceptance: tuple[str, ...]
     unknowns: tuple[str, ...]
+    review: tuple[str, ...] = ()
 
     def render(self) -> str:
         lines = ["PURPOSE: " + self.purpose]
@@ -21,7 +22,26 @@ class WorkSpecification:
                               ("CONSTRAINT", self.constraints), ("ACCEPTANCE", self.acceptance),
                               ("UNKNOWN", self.unknowns)):
             lines.extend(f"{label}: {value}" for value in values)
+        lines.extend(f"REVIEW: {item}" for item in self.review)
         return "\n".join(lines)
+
+
+_VAGUE_WORDS = frozenset({"etc", "stuff", "things", "appropriate", "quickly", "soon", "simple"})
+
+
+def _review_purpose(purpose: str) -> tuple[str, ...]:
+    """Return stable ASD-STE100-style review notes without changing user text."""
+    words = re.findall(r"[A-Za-z]+", purpose)
+    lowered = {word.lower() for word in words}
+    notes: list[str] = []
+    vague = sorted(lowered & _VAGUE_WORDS)
+    if vague:
+        notes.append("replace vague terms: " + ", ".join(vague))
+    if len(words) > 25:
+        notes.append("shorten the purpose to 25 words or fewer")
+    if re.search(r"\b(and then|and also|then)\b", purpose, re.IGNORECASE):
+        notes.append("split multiple actions into separate requirements")
+    return tuple(notes)
 
 
 def normalize_prompt(prompt: str) -> WorkSpecification:
@@ -53,5 +73,6 @@ def normalize_prompt(prompt: str) -> WorkSpecification:
     return WorkSpecification(purpose, tuple(fields["inputs"]), tuple(fields["outputs"]),
                              tuple(fields["constraints"]) or constraints,
                              tuple(fields["acceptance"]) or acceptance,
-                             tuple(fields["unknowns"]) or unknowns)
+                             tuple(fields["unknowns"]) or unknowns,
+                             _review_purpose(purpose))
 
