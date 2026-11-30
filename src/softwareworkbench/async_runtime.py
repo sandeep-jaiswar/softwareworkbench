@@ -37,9 +37,11 @@ class AsyncAgentRuntime:
                  tool_executor: Any | None = None) -> None:
         if engine is not None and decide is not None:
             raise ValueError("provide decide or engine, not both")
+        self.healer = healer or SelfHealer()
         if engine is None:
             from .rego import RegoFixtureEngine
-            engine = RegoFixtureEngine(policy_version if enforce_policy_version else None)
+            engine = RegoFixtureEngine(policy_version if enforce_policy_version else None,
+                                       max_attempts=self.healer.max_attempts)
         self.provider = provider
         self._providers = (provider, *fallback_providers)
         self._provider_index = 0
@@ -50,7 +52,6 @@ class AsyncAgentRuntime:
         self.policy_version = policy_version
         self.model_name = model_name or type(provider).__name__
         self.token_budget = token_budget or TokenBudget(4096, 1024)
-        self.healer = healer or SelfHealer()
         self.enforce_policy_version = enforce_policy_version
         self.tools = tuple(sorted(set(tools)))
         self.tool_executor = tool_executor

@@ -33,16 +33,19 @@ def decision_from_result(result: dict[str, Any]) -> Decision:
 class RegoFixtureEngine:
     """Deterministic local substitute for OPA in unit tests."""
 
-    def __init__(self, policy_version: str | None = "rego-fixture-v1") -> None:
+    def __init__(self, policy_version: str | None = "rego-fixture-v1", *, max_attempts: int = 3) -> None:
         policy_version = policy_version or "rego-fixture-v1"
         if not policy_version.strip():
             raise ValueError("policy version must not be empty")
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be positive")
         self.policy_version = policy_version
+        self.max_attempts = max_attempts
 
     def decide(self, state: ExecutionState) -> Decision:
         if state.completed:
             return Decision("finish", {}, "The goal is already complete.", self.policy_version)
-        if state.attempts >= 3:
+        if state.attempts >= self.max_attempts:
             return Decision("repair", {"reason": "attempt-limit"}, "The retry limit is reached.", self.policy_version)
         if not state.facts:
             return Decision("inspect", {"goal": state.goal}, "Facts are required.", self.policy_version)
@@ -52,10 +55,14 @@ class RegoFixtureEngine:
 class OpaHttpDecisionEngine:
     """Call OPA's ``/v1/data`` API with explicit input and policy path."""
 
-    def __init__(self, endpoint: str, policy_path: str, *, transport: Callable[[str, bytes], bytes] | None = None) -> None:
+    def __init__(self, endpoint: str, policy_path: str, *, transport: Callable[[str, bytes], bytes] | None = None,
+                 max_attempts: int = 3) -> None:
         self.endpoint = endpoint.rstrip("/")
         self.policy_path = policy_path.strip("/")
         self.transport = transport or self._request
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be positive")
+        self.max_attempts = max_attempts
 
     @staticmethod
     def _request(url: str, body: bytes) -> bytes:
@@ -65,7 +72,8 @@ class OpaHttpDecisionEngine:
 
     def decide(self, state: ExecutionState) -> Decision:
         payload = json.dumps({"input": {"goal": state.goal, "facts": state.facts,
-                                          "attempts": state.attempts, "completed": state.completed}},
+                                          "attempts": state.attempts, "completed": state.completed,
+                                          "max_attempts": self.max_attempts}},
                              sort_keys=True).encode()
         raw = self.transport(f"{self.endpoint}/v1/data/{self.policy_path}", payload)
         response = json.loads(raw)
@@ -78,18 +86,23 @@ class OpaCliDecisionEngine:
     """Evaluate a Rego bundle with the official ``opa eval`` CLI."""
 
     def __init__(self, policy_file: str, query: str = "data.softwareworkbench.decision.decision", *,
-                 binary: str = "opa", runner: Any | None = None, expected_digest: str | None = None) -> None:
+                 binary: str = "opa", runner: Any | None = None, expected_digest: str | None = None,
+                 max_attempts: int = 3) -> None:
         self.policy_file = policy_file
         self.query = query
         self.binary = binary
         self.runner = runner or subprocess.run
         self.expected_digest = expected_digest
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be positive")
+        self.max_attempts = max_attempts
 
     def decide(self, state: ExecutionState) -> Decision:
         if self.expected_digest is not None:
             RegoBundle(self.policy_file).verify(self.expected_digest)
         input_data = {"goal": state.goal, "facts": state.facts,
-                      "attempts": state.attempts, "completed": state.completed}
+                      "attempts": state.attempts, "completed": state.completed,
+                      "max_attempts": self.max_attempts}
         completed = self.runner([self.binary, "eval", "--format=json", "--data", self.policy_file,
                                  "--stdin-input", self.query], input=json.dumps(input_data),
                                 capture_output=True, text=True, check=True)
@@ -104,11 +117,13 @@ class AsyncOpaHttpDecisionEngine:
     """Run the OPA HTTP adapter without blocking an async runtime."""
 
     def __init__(self, endpoint: str, policy_path: str, *,
-                 transport: Callable[[str, bytes], Any] | None = None) -> None:
+                 transport: Callable[[str, bytes], Any] | None = None,
+                 max_attempts: int = 3) -> None:
         self.endpoint = endpoint.rstrip("/")
         self.policy_path = policy_path.strip("/")
         self.transport = transport
-        self.engine = OpaHttpDecisionEngine(endpoint, policy_path, transport=transport)
+        self.engine = OpaHttpDecisionEngine(endpoint, policy_path, transport=transport,
+                                            max_attempts=max_attempts)
 
     async def decide(self, state: ExecutionState) -> Decision:
         is_async_transport = self.transport is not None and (
@@ -117,7 +132,8 @@ class AsyncOpaHttpDecisionEngine:
         )
         if is_async_transport:
             payload = json.dumps({"input": {"goal": state.goal, "facts": state.facts,
-                                              "attempts": state.attempts, "completed": state.completed}},
+                                              "attempts": state.attempts, "completed": state.completed,
+                                              "max_attempts": self.engine.max_attempts}},
                                  sort_keys=True).encode()
             raw = self.transport(f"{self.endpoint}/v1/data/{self.policy_path}", payload)
             if inspect.isawaitable(raw):

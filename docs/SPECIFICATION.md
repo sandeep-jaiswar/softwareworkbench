@@ -239,6 +239,8 @@ TOML configuration SHALL expose the bounded self-healing limit as
 `runtime.max_attempts`.
 The run manifest and run identity SHALL include the configured maximum-attempts
 bound.
+The configured maximum-attempts bound SHALL be an explicit input to fixture and
+OPA decision evaluation.
 Run inspection SHALL expose the maximum-attempts bound from the manifest.
 Provider wrappers SHALL not change the model identity used to derive workbench
 run IDs or event correlation.

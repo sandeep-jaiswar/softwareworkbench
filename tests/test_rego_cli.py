@@ -1,7 +1,8 @@
 import json
 import asyncio
 
-from softwareworkbench.rego import AsyncOpaCliDecisionEngine, OpaCliDecisionEngine
+from softwareworkbench.rego import (AsyncOpaCliDecisionEngine, OpaCliDecisionEngine,
+                                    RegoFixtureEngine)
 from softwareworkbench.runtime import ExecutionState
 
 
@@ -37,3 +38,10 @@ def test_async_opa_cli_adapter_preserves_typed_decision():
         return await AsyncOpaCliDecisionEngine("default.rego", runner=runner).decide(ExecutionState("g"))
 
     assert asyncio.run(run()).action == "finish"
+
+
+def test_fixture_engine_uses_configured_attempt_bound():
+    engine = RegoFixtureEngine(max_attempts=5)
+    facts = {"observed": True}
+    assert engine.decide(ExecutionState("g", facts, attempts=3)).action == "implement"
+    assert engine.decide(ExecutionState("g", facts, attempts=5)).action == "repair"

@@ -83,7 +83,8 @@ class SoftwareWorkbench:
     def from_opa_http(cls, provider: ImplementationProvider, endpoint: str,
                       policy_path: str = "softwareworkbench/decision", **kwargs: Any) -> "SoftwareWorkbench":
         """Compose a workbench with an OPA HTTP decision authority."""
-        return cls(provider, engine=OpaHttpDecisionEngine(endpoint, policy_path), **kwargs)
+        return cls(provider, engine=OpaHttpDecisionEngine(
+            endpoint, policy_path, max_attempts=kwargs.get("max_attempts", 3)), **kwargs)
 
     @classmethod
     def from_opa_cli(cls, provider: ImplementationProvider, policy_file: str,
@@ -91,6 +92,7 @@ class SoftwareWorkbench:
         """Compose a workbench with an OPA CLI decision authority."""
         engine_options = {key: kwargs.pop(key) for key in ("binary", "runner", "expected_digest")
                           if key in kwargs}
+        engine_options["max_attempts"] = kwargs.get("max_attempts", 3)
         return cls(provider, engine=OpaCliDecisionEngine(policy_file, query, **engine_options), **kwargs)
 
     def _register_semantic_tools(self) -> None:
@@ -225,13 +227,14 @@ class SoftwareWorkbench:
         if configured_engine is None and config.policy_engine == "opa-http":
             if not config.opa_endpoint:
                 raise ValueError("opa-http policy engine requires policy.endpoint")
-            configured_engine = OpaHttpDecisionEngine(config.opa_endpoint, config.opa_policy_path)
+            configured_engine = OpaHttpDecisionEngine(
+                config.opa_endpoint, config.opa_policy_path, max_attempts=config.max_attempts)
         elif configured_engine is None and config.policy_engine == "opa-cli":
             if not config.opa_policy_file:
                 raise ValueError("opa-cli policy engine requires policy.file")
             configured_engine = OpaCliDecisionEngine(
                 config.opa_policy_file, config.opa_query, binary=config.opa_binary,
-                expected_digest=config.opa_expected_digest)
+                expected_digest=config.opa_expected_digest, max_attempts=config.max_attempts)
         elif configured_engine is None and config.policy_engine != "fixture":
             raise ValueError(f"unknown policy engine: {config.policy_engine}")
         return cls(configured_provider, engine=configured_engine, log=configured_log, model_name=config.model,
@@ -311,11 +314,13 @@ class SoftwareWorkbench:
         async_engine = self.engine
         if isinstance(self.engine, OpaHttpDecisionEngine):
             async_engine = AsyncOpaHttpDecisionEngine(
-                self.engine.endpoint, self.engine.policy_path, transport=self.engine.transport)
+                self.engine.endpoint, self.engine.policy_path, transport=self.engine.transport,
+                max_attempts=self.engine.max_attempts)
         elif isinstance(self.engine, OpaCliDecisionEngine):
             async_engine = AsyncOpaCliDecisionEngine(
                 self.engine.policy_file, self.engine.query, binary=self.engine.binary,
-                runner=self.engine.runner, expected_digest=self.engine.expected_digest)
+                runner=self.engine.runner, expected_digest=self.engine.expected_digest,
+                max_attempts=self.engine.max_attempts)
         else:
             from .adapters import (AsyncLangChainDecisionEngine, AsyncLangGraphDecisionEngine,
                                    LangChainDecisionEngine, LangGraphDecisionEngine)
