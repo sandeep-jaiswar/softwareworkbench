@@ -105,6 +105,7 @@ The runtime must support replay.
 79. Async result verification SHALL await provider output before schema validation.
 80. LangChain and LangGraph SHALL expose async runnable adapters through `ainvoke` when available.
 81. LangChain and LangGraph SHALL expose async decision adapters through `ainvoke` when available.
+82. Decision-engine failures SHALL be committed and follow the same bounded repair path as provider failures.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

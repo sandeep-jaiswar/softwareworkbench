@@ -137,7 +137,19 @@ class AgentRuntime:
         self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
                                           "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
         while not state.completed and state.attempts < self.healer.max_attempts:
-            decision = validate_decision(self._decide(state), expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
+            try:
+                raw_decision = self._decide(state)
+            except Exception as exc:
+                state.attempts += 1
+                self._emit(Event("decision.failed", {"error": type(exc).__name__}))
+                repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
+                self._emit(Event("run.repair_requested", {
+                    "attempt": state.attempts, "reason": type(exc).__name__, "action": repair.name,
+                }))
+                if repair.name == "stop":
+                    break
+                continue
+            decision = validate_decision(raw_decision, expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
             self._emit(Event("decision.made", {"decision": decision.__dict__}))
             if decision.action == "finish":
                 state.completed = True

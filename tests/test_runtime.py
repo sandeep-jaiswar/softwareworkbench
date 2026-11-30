@@ -81,6 +81,18 @@ def test_invalid_decision_is_rejected_before_provider_call():
         raise AssertionError("invalid decision was accepted")
 
 
+def test_decision_engine_failure_is_recorded_and_bounded():
+    class BrokenEngine:
+        def decide(self, state):
+            raise ConnectionError("OPA unavailable")
+
+    runtime = AgentRuntime(Provider(), engine=BrokenEngine())
+    state = runtime.run("goal")
+    assert not state.completed
+    assert [event.kind for event in runtime.log.all()].count("decision.failed") == 3
+    assert runtime.log.all()[-2].payload["action"] == "stop"
+
+
 def test_jsonl_log_rejects_tampering(tmp_path):
     path = tmp_path / "events.jsonl"
     log = JsonlEventLog(path)

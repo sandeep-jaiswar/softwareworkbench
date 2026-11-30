@@ -55,3 +55,19 @@ def test_async_runtime_manifest_and_effect_include_controls_and_usage():
     events = asyncio.run(run())
     assert events[0].payload["manifest"]["tools"] == ["echo", "search"]
     assert events[2].payload["usage"] == {"input_tokens": 3, "output_tokens": 2, "estimated": False}
+
+
+def test_async_decision_engine_failure_is_recorded_and_bounded():
+    class BrokenEngine:
+        async def decide(self, state):
+            raise ConnectionError("OPA unavailable")
+
+    async def run():
+        runtime = AsyncAgentRuntime(Provider(), engine=BrokenEngine())
+        state = await runtime.run("goal")
+        return state, runtime.log.all()
+
+    state, events = asyncio.run(run())
+    assert not state.completed
+    assert [event.kind for event in events].count("decision.failed") == 3
+    assert events[-2].payload["action"] == "stop"
