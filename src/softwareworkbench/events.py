@@ -32,6 +32,23 @@ class InMemoryEventBus:
 
 
 class AsyncInMemoryEventBus(InMemoryEventBus):
+    def publish(self, event: Event) -> None:
+        """Deliver sync events to async consumers without silently dropping them."""
+        import asyncio
+
+        for handler in self._snapshot():
+            result = handler(event)
+            if not inspect.isawaitable(result):
+                continue
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                async def await_result() -> None:
+                    await result
+                asyncio.run(await_result())
+            else:
+                asyncio.ensure_future(result, loop=loop)
+
     async def publish_async(self, event: Event) -> None:
         for handler in self._snapshot():
             result = handler(event)

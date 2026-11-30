@@ -44,3 +44,16 @@ def test_async_event_bus_snapshots_handlers_deterministically():
         return received
 
     assert asyncio.run(run()) == ["first", "second", "second"]
+
+
+def test_async_event_bus_sync_publish_completes_async_consumers():
+    received = []
+
+    async def handler(event):
+        await asyncio.sleep(0)
+        received.append(event.kind)
+
+    bus = AsyncInMemoryEventBus()
+    bus.subscribe(handler)
+    bus.publish(Event("sync", {}))
+    assert received == ["sync"]
