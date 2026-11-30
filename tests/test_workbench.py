@@ -82,6 +82,11 @@ def test_workbench_exposes_configured_semantic_toolchain():
     workbench = SoftwareWorkbench(Provider(), semantic=SemanticToolchain(odrl=lambda request, policy: request == policy))
     assert workbench.authorize("request", "request") is True
     assert workbench.provenance("run", {"x": 1}).prov_o()
+    assert workbench.semantic_tools() == SemanticToolchain.OPERATIONS
+    assert workbench.call_semantic_tool("odrl.authorize", {
+        "request": "request",
+        "policy": "request",
+    }) is True
 
 
 def test_workbench_proposes_learning_from_committed_history(tmp_path):

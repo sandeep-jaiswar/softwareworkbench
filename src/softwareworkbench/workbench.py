@@ -176,6 +176,14 @@ class SoftwareWorkbench:
     def provenance(self, activity: str, payload: Any):
         return self.semantic.provenance(activity, payload)
 
+    def semantic_tools(self) -> tuple[str, ...]:
+        """List the deterministic built-in semantic tool operations."""
+        return self.semantic.operations()
+
+    def call_semantic_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        """Run one built-in semantic operation through the workbench boundary."""
+        return self.semantic.call(name, arguments)
+
     def capabilities(self) -> dict[str, bool]:
         return available_capabilities()
 

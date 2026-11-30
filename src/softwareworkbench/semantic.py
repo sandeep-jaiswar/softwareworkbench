@@ -33,12 +33,41 @@ class ProvenanceRecord:
 
 
 class SemanticToolchain:
+    OPERATIONS = (
+        "pydantic.validate", "shacl.validate", "sparql.query",
+        "swrl.infer", "odrl.authorize", "prov-o.provenance",
+    )
+
     def __init__(self, *, shacl: Callable[..., Any] | None = None,
                  swrl: Callable[..., Any] | None = None,
                  odrl: Callable[..., Any] | None = None) -> None:
         self._shacl = shacl
         self._swrl = swrl or apply_swrl
         self._odrl = odrl or odrl_authorize
+
+    def operations(self) -> tuple[str, ...]:
+        """Return the stable names of the built-in semantic operations."""
+        return self.OPERATIONS
+
+    def call(self, operation: str, arguments: dict[str, Any]) -> Any:
+        """Dispatch one built-in semantic operation with explicit arguments."""
+        if not isinstance(arguments, dict):
+            raise TypeError("semantic tool arguments must be an object")
+        handlers = {
+            "pydantic.validate": lambda: self.pydantic(arguments["model"], arguments["value"]),
+            "shacl.validate": lambda: self.shacl_validate(
+                arguments["data_graph"], arguments["shapes_graph"], **arguments.get("options", {})),
+            "sparql.query": lambda: self.sparql(arguments["graph"], arguments["query"]),
+            "swrl.infer": lambda: self.swrl_infer(arguments["graph"], arguments["rules"]),
+            "odrl.authorize": lambda: self.odrl_authorize(arguments["request"], arguments["policy"]),
+            "prov-o.provenance": lambda: self.provenance(arguments["activity"], arguments["payload"]),
+        }
+        if operation not in handlers:
+            raise ValueError(f"unknown semantic operation: {operation}")
+        try:
+            return handlers[operation]()
+        except KeyError as exc:
+            raise ValueError(f"missing semantic argument: {exc.args[0]}") from exc
 
     @staticmethod
     def pydantic(model: Any, value: Any) -> Any:

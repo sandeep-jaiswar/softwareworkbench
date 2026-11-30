@@ -44,3 +44,17 @@ def test_builtin_swrl_and_odrl_subsets_work_without_optional_engines():
 def test_invalid_odrl_result_is_explicit():
     with pytest.raises(TypeError, match="bool"):
         SemanticToolchain(odrl=lambda request, policy: "maybe").odrl_authorize({}, {})
+
+
+def test_semantic_operations_are_stable_and_dispatchable():
+    toolchain = SemanticToolchain()
+    assert toolchain.operations() == (
+        "pydantic.validate", "shacl.validate", "sparql.query",
+        "swrl.infer", "odrl.authorize", "prov-o.provenance",
+    )
+    assert toolchain.call("odrl.authorize", {
+        "request": {"action": "read"},
+        "policy": {"permission": [{"action": "read"}]},
+    }) is True
+    with pytest.raises(ValueError, match="unknown semantic operation"):
+        toolchain.call("unknown", {})
