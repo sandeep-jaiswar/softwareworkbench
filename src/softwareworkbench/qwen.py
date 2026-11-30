@@ -9,7 +9,8 @@ import inspect
 import urllib.request
 
 from .runtime import Decision
-from .controls import TokenBudget
+from .controls import TokenBudget, estimate_tokens
+from .providers import TokenBudgetExceeded
 from .usage import usage_from_response
 
 
@@ -28,6 +29,9 @@ class OpenAICompatibleProvider:
             return response.read()
 
     def implement(self, decision: Decision) -> dict[str, Any]:
+        request_text = json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)
+        if estimate_tokens("Return a JSON object only. Do not add markdown." + request_text) > self.budget.input_tokens:
+            raise TokenBudgetExceeded("input token budget exceeded")
         body = {"model": self.model, "temperature": 0, "max_tokens": self.budget.output_tokens, "messages": [
             {"role": "system", "content": "Return a JSON object only. Do not add markdown."},
             {"role": "user", "content": json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)},
@@ -42,6 +46,8 @@ class OpenAICompatibleProvider:
             raise ValueError("OpenAI-compatible response is not valid structured output") from exc
         if not isinstance(result, dict):
             raise ValueError("Qwen3 output must be an object")
+        if estimate_tokens(json.dumps(result, sort_keys=True)) > self.budget.output_tokens:
+            raise TokenBudgetExceeded("output token budget exceeded")
         return result
 
 
@@ -71,6 +77,9 @@ class AsyncOpenAICompatibleProvider:
         self.transport = transport or OpenAICompatibleProvider._request
 
     async def implement(self, decision: Decision) -> dict[str, Any]:
+        request_text = json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)
+        if estimate_tokens("Return a JSON object only. Do not add markdown." + request_text) > self.budget.input_tokens:
+            raise TokenBudgetExceeded("input token budget exceeded")
         body = {"model": self.model, "temperature": 0, "max_tokens": self.budget.output_tokens, "messages": [
             {"role": "system", "content": "Return a JSON object only. Do not add markdown."},
             {"role": "user", "content": json.dumps({"action": decision.action,
@@ -90,6 +99,8 @@ class AsyncOpenAICompatibleProvider:
             raise ValueError("OpenAI-compatible response is not valid structured output") from exc
         if not isinstance(result, dict):
             raise ValueError("Qwen3 output must be an object")
+        if estimate_tokens(json.dumps(result, sort_keys=True)) > self.budget.output_tokens:
+            raise TokenBudgetExceeded("output token budget exceeded")
         return result
 
 

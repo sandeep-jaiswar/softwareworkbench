@@ -7,7 +7,8 @@ import asyncio
 import json
 import urllib.request
 
-from .controls import TokenBudget
+from .controls import TokenBudget, estimate_tokens
+from .providers import TokenBudgetExceeded
 from .runtime import Decision
 from .usage import usage_from_response
 
@@ -29,6 +30,9 @@ class AnthropicProvider:
             return response.read()
 
     def implement(self, decision: Decision) -> dict[str, Any]:
+        request_text = json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)
+        if estimate_tokens("Return one JSON object only. Do not add markdown." + request_text) > self.budget.input_tokens:
+            raise TokenBudgetExceeded("input token budget exceeded")
         body = {"model": self.model, "max_tokens": self.budget.output_tokens, "temperature": 0,
                 "system": "Return one JSON object only. Do not add markdown.", "messages": [{
                     "role": "user", "content": json.dumps({"action": decision.action,
@@ -45,6 +49,8 @@ class AnthropicProvider:
             raise ValueError("Anthropic response is not valid structured output") from exc
         if not isinstance(result, dict):
             raise ValueError("Anthropic output must be an object")
+        if estimate_tokens(json.dumps(result, sort_keys=True)) > self.budget.output_tokens:
+            raise TokenBudgetExceeded("output token budget exceeded")
         return result
 
 

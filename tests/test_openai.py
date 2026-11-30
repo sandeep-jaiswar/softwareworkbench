@@ -1,7 +1,10 @@
 import json
 import asyncio
+import pytest
 
+from softwareworkbench.controls import TokenBudget
 from softwareworkbench.openai import AsyncOpenAIProvider, OpenAIProvider
+from softwareworkbench.providers import TokenBudgetExceeded
 from softwareworkbench.runtime import Decision
 
 
@@ -28,3 +31,16 @@ def test_async_openai_provider_preserves_result():
 
     provider = AsyncOpenAIProvider("test-key", base_url="http://openai", transport=transport)
     assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}
+
+
+def test_openai_adapter_enforces_input_budget_before_transport():
+    called = []
+
+    def transport(*args):
+        called.append(True)
+        return b"{}"
+
+    provider = OpenAIProvider("test-key", budget=TokenBudget(1, 10), transport=transport)
+    with pytest.raises(TokenBudgetExceeded, match="input"):
+        provider.implement(Decision("implement", {"context": "x" * 100}, "facts"))
+    assert not called

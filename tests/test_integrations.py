@@ -1,5 +1,6 @@
 import json
 import asyncio
+import pytest
 
 from softwareworkbench.learning import DspyOfflineLearner
 from softwareworkbench.qwen import (AsyncSglangQwen3Provider, AsyncVllmQwen3Provider,
@@ -7,6 +8,8 @@ from softwareworkbench.qwen import (AsyncSglangQwen3Provider, AsyncVllmQwen3Prov
                                     VllmQwen3Provider)
 from softwareworkbench.rego import AsyncOpaHttpDecisionEngine, OpaHttpDecisionEngine
 from softwareworkbench.runtime import Decision, ExecutionState
+from softwareworkbench.controls import TokenBudget
+from softwareworkbench.providers import TokenBudgetExceeded
 
 
 def test_opa_engine_sends_explicit_input_and_reads_decision():
@@ -71,6 +74,19 @@ def test_async_qwen_adapters_support_async_transport():
         return await vllm.implement(decision), await sglang.implement(decision)
 
     assert asyncio.run(run()) == ({"answer": "ok"}, {"answer": "ok"})
+
+
+def test_qwen_adapter_enforces_input_budget_before_transport():
+    called = []
+
+    def transport(*args):
+        called.append(True)
+        return b"{}"
+
+    provider = VllmQwen3Provider("http://vllm", budget=TokenBudget(1, 10), transport=transport)
+    with pytest.raises(TokenBudgetExceeded, match="input"):
+        provider.implement(Decision("implement", {"context": "x" * 100}, "facts"))
+    assert not called
 
 
 def test_dspy_learning_creates_a_proposal_without_deployment():

@@ -1,7 +1,10 @@
 import json
 import asyncio
+import pytest
 
+from softwareworkbench.controls import TokenBudget
 from softwareworkbench.anthropic import AnthropicProvider, AsyncAnthropicProvider
+from softwareworkbench.providers import TokenBudgetExceeded
 from softwareworkbench.runtime import Decision
 
 
@@ -29,3 +32,16 @@ def test_async_anthropic_provider_preserves_result():
 
     provider = AsyncAnthropicProvider("test-key", base_url="http://anthropic", transport=transport)
     assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}
+
+
+def test_anthropic_adapter_enforces_input_budget_before_transport():
+    called = []
+
+    def transport(*args):
+        called.append(True)
+        return b"{}"
+
+    provider = AnthropicProvider("test-key", budget=TokenBudget(1, 10), transport=transport)
+    with pytest.raises(TokenBudgetExceeded, match="input"):
+        provider.implement(Decision("implement", {"context": "x" * 100}, "facts"))
+    assert not called
