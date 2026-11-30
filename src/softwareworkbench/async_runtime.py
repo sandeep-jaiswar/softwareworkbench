@@ -64,7 +64,7 @@ class AsyncAgentRuntime:
     async def _emit(self, event: Event) -> None:
         if self._run_id is not None and "run_id" not in event.payload:
             event = Event(event.kind, {**event.payload, "run_id": self._run_id})
-        committed = self.log.append(event)
+        committed = await asyncio.to_thread(self.log.append, event)
         if self.bus is not None:
             publish = getattr(self.bus, "publish_async", None) or getattr(self.bus, "publish")
             await _maybe_await(publish(committed))

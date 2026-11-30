@@ -79,6 +79,16 @@ def test_async_runtime_offloads_synchronous_provider():
     assert state.completed
 
 
+def test_async_runtime_offloads_durable_event_commits(tmp_path):
+    from softwareworkbench.storage import JsonlEventLog
+
+    async def run():
+        runtime = AsyncAgentRuntime(Provider(), log=JsonlEventLog(tmp_path / "events.jsonl"))
+        return await runtime.run("goal")
+
+    assert asyncio.run(run()).completed
+
+
 def test_async_runtime_awaits_awaitable_returned_by_sync_adapter():
     class HybridProvider:
         def implement(self, decision):
