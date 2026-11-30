@@ -35,6 +35,10 @@ Tools use a controlled registry with deterministic `list_tools` and `call_tool`
 operations. Each tool has an explicit schema and must pass the runtime allow-list
 before execution.
 
+Every workbench also registers the built-in semantic tools for Pydantic, SHACL,
+SPARQL, SWRL, ODRL, and PROV-O. Add their stable names to `runtime.tools` to
+authorize them through the same registry and MCP boundary.
+
 Application code can use `SoftwareWorkbench` to compose the provider, Rego engine,
 event log, tools, MCP server, and replay support behind one framework API.
 

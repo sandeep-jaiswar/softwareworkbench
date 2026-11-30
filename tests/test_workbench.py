@@ -14,7 +14,16 @@ def test_workbench_composes_run_tools_mcp_and_replay():
     state = workbench.run("goal")
     assert state.completed
     assert workbench.replay().facts == state.facts
-    assert workbench.mcp_server().handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"][0]["name"] == "echo"
+    names = {tool["name"] for tool in workbench.mcp_server().handle(
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]}
+    assert {"echo", "pydantic.validate", "prov-o.provenance"} <= names
+
+
+def test_semantic_tools_use_the_registered_boundary():
+    workbench = SoftwareWorkbench(Provider(), allowed_tools=("odrl.authorize",))
+    result = workbench.call_tool("odrl.authorize", {"request": {"id": 1}, "policy": {}})
+    assert result.ok and result.output is False
+    assert [event.kind for event in workbench.log.all()] == ["tool.called", "tool.succeeded"]
 
 
 def test_workbench_binds_tool_events_to_its_log_and_bus():

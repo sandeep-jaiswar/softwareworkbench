@@ -36,7 +36,8 @@ class SoftwareWorkbench:
                  log: EventLog | None = None, model_name: str | None = None,
                  policy_version: str = "rego-v1", token_budget: TokenBudget | None = None,
                  allowed_tools: tuple[str, ...] = (), semantic: SemanticToolchain | None = None,
-                 enforce_policy_version: bool = False, fallback_providers: tuple[Any, ...] = ()) -> None:
+                 enforce_policy_version: bool = False, fallback_providers: tuple[Any, ...] = (),
+                 include_semantic_tools: bool = True) -> None:
         self.provider = provider
         self.engine = engine
         self.log = log or EventLog()
@@ -54,6 +55,40 @@ class SoftwareWorkbench:
         self._last_run_id: str | None = None
         self.tools = ToolRegistry(ToolPolicy(allowed_tools), semantic=self.semantic,
                                   event_sink=self._record_tool_event)
+        if include_semantic_tools:
+            self._register_semantic_tools()
+
+    def _register_semantic_tools(self) -> None:
+        """Expose the built-in semantic operations through the normal tool boundary."""
+        schemas = {
+            "pydantic.validate": ({"model", "value"}, {"model": {}, "value": {}}),
+            "shacl.validate": ({"data_graph", "shapes_graph"},
+                                {"data_graph": {}, "shapes_graph": {}, "options": {}}),
+            "sparql.query": ({"graph", "query"}, {"graph": {}, "query": {"type": "string"}}),
+            "swrl.infer": ({"graph", "rules"}, {"graph": {}, "rules": {}}),
+            "odrl.authorize": ({"request", "policy"}, {"request": {}, "policy": {}}),
+            "prov-o.provenance": ({"activity", "payload"},
+                                   {"activity": {"type": "string"}, "payload": {}}),
+        }
+        for name in self.semantic.operations():
+            required, properties = schemas[name]
+            self.tools.register(ToolSpec(
+                name, f"Built-in {name} semantic operation.",
+                {"type": "object", "properties": properties,
+                 "required": sorted(required)},
+                lambda arguments, operation=name: self._semantic_tool_output(
+                    self.semantic.call(operation, arguments)),
+            ))
+
+    @staticmethod
+    def _semantic_tool_output(result: Any) -> Any:
+        """Keep registered-tool results canonical without changing direct APIs."""
+        if hasattr(result, "model_dump"):
+            return result.model_dump(mode="json")
+        if hasattr(result, "__dataclass_fields__"):
+            from dataclasses import asdict
+            return asdict(result)
+        return result
 
     def _record_tool_event(self, event: Any) -> None:
         run_id = self._run_context.get() or self._last_run_id

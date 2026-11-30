@@ -38,6 +38,8 @@ user prompt
 6. Unknown repair actions stop safely.
 7. Token budgets and tool permissions are explicit inputs.
 8. Optional semantic engines fail explicitly when unavailable.
+9. Built-in semantic operations use the same registered-tool authorization and
+   event lifecycle as application tools.
 
 ## Deployment profiles
 
