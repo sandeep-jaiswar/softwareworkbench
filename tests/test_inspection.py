@@ -33,3 +33,14 @@ def test_run_inspector_counts_decision_failures():
     runtime = AgentRuntime(Provider(), engine=Engine())
     runtime.run("goal")
     assert RunInspector().inspect(runtime.log.all()).decision_failures == 3
+
+
+def test_run_inspector_counts_rejected_decisions():
+    from softwareworkbench.runtime import Decision
+
+    runtime = AgentRuntime(Provider(), decide=lambda _: Decision("invalid", {}, "bad"))
+    try:
+        runtime.run("goal")
+    except ValueError:
+        pass
+    assert RunInspector().inspect(runtime.log.all()).decision_rejections == 1
