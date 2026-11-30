@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 import json
 from .semantic_logic import apply_swrl, odrl_authorize
 
@@ -40,10 +40,26 @@ class SemanticToolchain:
 
     def __init__(self, *, shacl: Callable[..., Any] | None = None,
                  swrl: Callable[..., Any] | None = None,
-                 odrl: Callable[..., Any] | None = None) -> None:
+                 odrl: Callable[..., Any] | None = None,
+                 models: Mapping[str, Any] | None = None) -> None:
         self._shacl = shacl
         self._swrl = swrl or apply_swrl
         self._odrl = odrl or odrl_authorize
+        self._models = dict(models or {})
+
+    def register_model(self, name: str, model: Any) -> None:
+        """Register a stable name for a Pydantic-compatible model."""
+        if not name or name in self._models:
+            raise ValueError(f"invalid or duplicate semantic model: {name}")
+        self._models[name] = model
+
+    def _resolve_model(self, model: Any) -> Any:
+        if isinstance(model, str):
+            try:
+                return self._models[model]
+            except KeyError as exc:
+                raise ValueError(f"unknown semantic model: {model}") from exc
+        return model
 
     def operations(self) -> tuple[str, ...]:
         """Return the stable names of the built-in semantic operations."""
@@ -54,7 +70,8 @@ class SemanticToolchain:
         if not isinstance(arguments, dict):
             raise TypeError("semantic tool arguments must be an object")
         handlers = {
-            "pydantic.validate": lambda: self.pydantic(arguments["model"], arguments["value"]),
+            "pydantic.validate": lambda: self.pydantic(
+                self._resolve_model(arguments["model"]), arguments["value"]),
             "shacl.validate": lambda: self.shacl_validate(
                 arguments["data_graph"], arguments["shapes_graph"], **arguments.get("options", {})),
             "sparql.query": lambda: self.sparql(arguments["graph"], arguments["query"]),

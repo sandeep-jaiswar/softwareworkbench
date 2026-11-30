@@ -250,6 +250,11 @@ class SoftwareWorkbench:
         self.tools.register(spec)
         return self
 
+    def register_pydantic_model(self, name: str, model: Any) -> "SoftwareWorkbench":
+        """Register a stable model name for the built-in Pydantic tool."""
+        self.semantic.register_model(name, model)
+        return self
+
     def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None,
             context_items: Any | None = None):
         facts = dict(initial_facts or {})

@@ -58,3 +58,15 @@ def test_semantic_operations_are_stable_and_dispatchable():
     }) is True
     with pytest.raises(ValueError, match="unknown semantic operation"):
         toolchain.call("unknown", {})
+
+
+def test_pydantic_models_can_use_stable_names_for_serialized_tools():
+    class Model:
+        @classmethod
+        def model_validate(cls, value):
+            return {"validated": value["value"]}
+
+    toolchain = SemanticToolchain(models={"Invoice": Model})
+    assert toolchain.call("pydantic.validate", {
+        "model": "Invoice", "value": {"value": 7},
+    }) == {"validated": 7}

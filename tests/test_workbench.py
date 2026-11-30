@@ -219,6 +219,20 @@ def test_workbench_exposes_configured_semantic_toolchain():
     assert [event.kind for event in workbench.log.all()[-2:]] == ["tool.called", "tool.succeeded"]
 
 
+def test_workbench_registers_named_pydantic_models():
+    class Model:
+        @classmethod
+        def model_validate(cls, value):
+            return {"validated": value["value"]}
+
+    workbench = SoftwareWorkbench(Provider(), allowed_tools=("pydantic.validate",))
+    assert workbench.register_pydantic_model("Invoice", Model) is workbench
+    result = workbench.call_tool("pydantic.validate", {
+        "model": "Invoice", "value": {"value": 7},
+    })
+    assert result.ok and result.output == {"validated": 7}
+
+
 def test_provenance_tool_commits_prov_o_record():
     workbench = SoftwareWorkbench(Provider(), allowed_tools=("prov-o.provenance",))
     result = workbench.call_semantic_tool("prov-o.provenance", {

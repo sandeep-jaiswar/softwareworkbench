@@ -60,6 +60,8 @@ The runtime must support replay.
 34. A run identity SHALL include a canonical fingerprint of its explicit input facts.
 35. Every event SHALL carry its run identity. Replay and inspection SHALL isolate runs.
 36. The framework SHALL expose Pydantic, SHACL, SPARQL, SWRL, ODRL, and PROV-O boundaries.
+The built-in Pydantic tool SHALL support stable registered model names for
+serialized MCP and JSON-RPC calls.
 37. Missing optional SHACL and SPARQL engines SHALL fail explicitly. They SHALL not silently skip validation.
 38. The built-in SWRL and ODRL subsets SHALL be deterministic and bounded.
 39. Optional integrations SHALL be installable through named package extras.
