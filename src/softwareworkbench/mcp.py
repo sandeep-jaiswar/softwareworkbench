@@ -33,7 +33,10 @@ class McpServer:
         elif method == "tools/list":
             result = {"tools": self.registry.list_tools()}
         elif method == "tools/call":
-            result = self._call(params)
+            try:
+                result = self._call(params)
+            except (TypeError, ValueError):
+                return self._error(request_id, -32602, "Invalid params")
         else:
             return self._error(request_id, -32601, "Method not found")
         if "id" not in request:
@@ -49,8 +52,12 @@ class McpServer:
         return self.handle(message)
 
     def _call(self, params: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(params, dict):
+            raise TypeError("tools/call params must be an object")
         name = params.get("name")
         arguments = params.get("arguments", {})
+        if not isinstance(name, str) or not isinstance(arguments, dict):
+            raise TypeError("tools/call requires a name and object arguments")
         result = self.registry.call_tool(name, arguments)
         if result.ok:
             return {"content": [{"type": "text", "text": canonical(result.output)}],

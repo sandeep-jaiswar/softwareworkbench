@@ -107,6 +107,7 @@ The runtime must support replay.
 81. LangChain and LangGraph SHALL expose async decision adapters through `ainvoke` when available.
 82. Decision-engine failures SHALL be committed and follow the same bounded repair path as provider failures.
 83. Decision-failure repairs SHALL apply the same deterministic context reduction as provider-failure repairs.
+84. MCP invalid tool-call parameters SHALL return JSON-RPC error code `-32602` without tool execution.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

@@ -31,3 +31,9 @@ def test_mcp_errors_are_json_rpc_errors_and_tool_failures_are_results():
     result = mcp.handle({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
                          "params": {"name": "echo", "arguments": {}}})["result"]
     assert result["isError"] is True
+
+
+def test_mcp_rejects_invalid_tool_call_params():
+    response = server().handle({"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+                                "params": {"name": "echo", "arguments": []}})
+    assert response["error"]["code"] == -32602
