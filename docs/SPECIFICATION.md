@@ -175,6 +175,7 @@ The `SoftwareWorkbench` facade composes these interfaces for application code.
 The `run_prompt` method normalizes a raw prompt before it starts execution.
 The `RunInspector` derives a deterministic report from the event stream.
 The run report includes the ordered provider path used by successful and failed effects.
+The run report includes final facts reconstructed from committed successful effects.
 The `LearningDataset` derives stable DSPy-compatible examples from event history.
 Decision events include the committed goal, facts, and attempt count used to select the action.
 The `SoftwareWorkbench` facade exposes the dataset from its committed event log.

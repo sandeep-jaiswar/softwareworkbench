@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable
 
 from .runtime import Event
@@ -34,6 +34,7 @@ class RunReport:
     decision_failures: int = 0
     decision_rejections: int = 0
     providers: tuple[str, ...] = ()
+    facts: dict[str, object] = field(default_factory=dict)
 
 
 class RunInspector:
@@ -55,6 +56,7 @@ class RunInspector:
         input_tokens = output_tokens = 0
         usage_estimated = True
         providers: list[str] = []
+        facts: dict[str, object] = {}
         for event in source:
             if event.kind == "run.started":
                 started = event.payload
@@ -66,6 +68,9 @@ class RunInspector:
                 repairs.append(event.payload.get("action", "retry"))
             elif event.kind == "effect.succeeded":
                 succeeded += 1
+                result = event.payload.get("result", {})
+                if isinstance(result, dict):
+                    facts.update(result)
                 provider = event.payload.get("provider")
                 if provider and provider not in providers:
                     providers.append(provider)
@@ -91,5 +96,5 @@ class RunInspector:
         return RunReport(started["goal"], started["run_id"], manifest.get("model", ""),
                          manifest.get("policy_version", ""), tuple(decisions), tuple(traces), tuple(repairs),
                          succeeded, failed, completed, attempts, input_tokens, output_tokens, usage_estimated,
-                         decision_failures, decision_rejections, tuple(providers))
+                         decision_failures, decision_rejections, tuple(providers), facts)
 

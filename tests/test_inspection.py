@@ -19,6 +19,7 @@ def test_run_inspector_derives_awareness_from_events():
     assert report.decision_traces[0].rationale == "Facts are required."
     assert report.decision_traces[0].policy_version == "rego-fixture-v1"
     assert report.effects_succeeded == 2
+    assert report.facts == {"facts": "seen", "answer": "done"}
     assert report.completed is True
     assert report.input_tokens > 0
     assert report.output_tokens > 0
