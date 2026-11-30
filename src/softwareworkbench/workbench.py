@@ -36,10 +36,13 @@ class SoftwareWorkbench:
         self.allowed_tools = allowed_tools
         self.enforce_policy_version = enforce_policy_version
         self.semantic = semantic or SemanticToolchain()
+        self._active_run_id: str | None = None
         self.tools = ToolRegistry(ToolPolicy(allowed_tools), semantic=self.semantic,
                                   event_sink=self._record_tool_event)
 
     def _record_tool_event(self, event: Any) -> None:
+        if self._active_run_id is not None and "run_id" not in event.payload:
+            event = type(event)(event.kind, {**event.payload, "run_id": self._active_run_id})
         committed = self.log.append(event)
         self.bus.publish(committed)
 
@@ -61,7 +64,9 @@ class SoftwareWorkbench:
                                model_name=self.model_name, policy_version=self.policy_version,
                                token_budget=self.token_budget, tools=self.allowed_tools,
                                enforce_policy_version=self.enforce_policy_version)
-        return runtime.run(goal, initial_facts=initial_facts)
+        state = runtime.run(goal, initial_facts=initial_facts)
+        self._active_run_id = runtime._run_id
+        return state
 
     def run_prompt(self, prompt: str, *, initial_facts: dict[str, Any] | None = None):
         specification = normalize_prompt(prompt)
@@ -75,7 +80,9 @@ class SoftwareWorkbench:
                                     token_budget=self.token_budget,
                                     enforce_policy_version=self.enforce_policy_version,
                                     tools=self.allowed_tools)
-        return await runtime.run(goal, initial_facts=initial_facts)
+        state = await runtime.run(goal, initial_facts=initial_facts)
+        self._active_run_id = runtime._run_id
+        return state
 
     def mcp_server(self) -> McpServer:
         return McpServer(self.tools)

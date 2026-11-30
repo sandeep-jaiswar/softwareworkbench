@@ -29,6 +29,17 @@ def test_workbench_binds_tool_events_to_its_log_and_bus():
     assert [event.kind for event in received] == ["tool.called", "tool.succeeded"]
 
 
+def test_workbench_tool_events_include_active_run_id():
+    workbench = SoftwareWorkbench(Provider(), allowed_tools=("echo",))
+    workbench.register_tool(ToolSpec("echo", "Echo", {
+        "type": "object", "properties": {}, "required": []
+    }, lambda _: "ok"))
+    workbench.run("goal")
+    workbench.call_tool("echo", {})
+    run_id = workbench.log.all()[0].payload["run_id"]
+    assert all(event.payload["run_id"] == run_id for event in workbench.log.all()[-2:])
+
+
 def test_workbench_normalizes_raw_prompt_before_execution():
     workbench = SoftwareWorkbench(Provider())
     state = workbench.run_prompt("Build an invoice workflow.")

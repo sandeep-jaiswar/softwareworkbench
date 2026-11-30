@@ -118,6 +118,7 @@ The runtime must support replay.
 92. Event sealing SHALL redact secret fields independent of key casing or separator style.
 93. TOML configuration SHALL expose the strict policy-version enforcement gate.
 94. The composition API SHALL support replay and inspection by explicit run identity.
+95. Bound tool events SHALL carry the active workbench run identity when one exists.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
