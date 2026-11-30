@@ -59,3 +59,15 @@ def test_opa_cli_uses_engine_retry_bound_for_unmanaged_state():
                                   runner=lambda command, **kwargs: (captured.append(kwargs) or Completed()))
     engine.decide(ExecutionState("goal"))
     assert json.loads(captured[0]["input"])["max_attempts"] == 7
+
+
+def test_opa_adapter_rejects_malformed_decision_before_runtime():
+    class Completed:
+        stdout = json.dumps({"result": [{"expressions": [{"value": {
+            "action": "unknown", "arguments": {}, "rationale": "bad",
+            "policy_version": "rego-v1"}}]}]})
+
+    engine = OpaCliDecisionEngine("policy.rego", runner=lambda command, **kwargs: Completed())
+    import pytest
+    with pytest.raises(ValueError, match="decision schema"):
+        engine.decide(ExecutionState("goal"))

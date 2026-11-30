@@ -14,19 +14,20 @@ import urllib.request
 import subprocess
 import inspect
 
-from .runtime import Decision, ExecutionState, state_input
+from .runtime import Decision, ExecutionState, state_input, validate_decision
 from .bundle import RegoBundle
 
 
 def decision_from_result(result: dict[str, Any]) -> Decision:
     try:
-        return Decision(
+        decision = Decision(
             action=result["action"],
             arguments=result.get("arguments", {}),
             rationale=result["rationale"],
             policy_version=result["policy_version"],
         )
-    except (KeyError, TypeError) as exc:
+        return validate_decision(decision)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise ValueError("OPA result does not match the decision schema") from exc
 
 
