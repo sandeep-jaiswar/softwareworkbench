@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import json
+import inspect
 from typing import Any
 
 from .controls import estimate_tokens
@@ -39,6 +40,24 @@ class UsageTrackingProvider:
 
     def implement(self, decision: Decision) -> dict[str, Any]:
         result = self.provider.implement(decision)
+        self.last_usage = Usage(
+            estimate_tokens(json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)),
+            estimate_tokens(json.dumps(result, sort_keys=True)),
+        )
+        return result
+
+
+class AsyncUsageTrackingProvider:
+    """Await a provider when needed and preserve the same usage contract."""
+
+    def __init__(self, provider: Any) -> None:
+        self.provider = provider
+        self.last_usage = Usage(0, 0)
+
+    async def implement(self, decision: Decision) -> dict[str, Any]:
+        result = self.provider.implement(decision)
+        if inspect.isawaitable(result):
+            result = await result
         self.last_usage = Usage(
             estimate_tokens(json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)),
             estimate_tokens(json.dumps(result, sort_keys=True)),

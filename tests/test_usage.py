@@ -1,6 +1,7 @@
 from softwareworkbench.providers import BudgetedProvider
 from softwareworkbench.runtime import AgentRuntime, Decision
-from softwareworkbench.usage import UsageTrackingProvider
+from softwareworkbench.usage import AsyncUsageTrackingProvider, UsageTrackingProvider
+import asyncio
 
 
 class Provider:
@@ -20,3 +21,14 @@ def test_runtime_persists_usage_in_effect_event():
     runtime.run("goal")
     usage = runtime.log.all()[-2].payload["usage"]
     assert usage["estimated"] is True
+
+
+def test_async_usage_tracking_provider_supports_async_implementations():
+    class AsyncProvider:
+        async def implement(self, decision):
+            return {"answer": "ok"}
+
+    provider = AsyncUsageTrackingProvider(AsyncProvider())
+    asyncio.run(provider.implement(Decision("implement", {"value": 1}, "facts")))
+    assert provider.last_usage.input_tokens > 0
+    assert provider.last_usage.output_tokens > 0

@@ -98,6 +98,7 @@ The runtime must support replay.
 72. The built-in `reduce_context` repair SHALL deterministically reduce context before retry.
 73. Model adapters SHALL preserve provider-reported input and output token usage when available.
 74. Provider wrappers SHALL preserve provider-reported usage metadata after successful execution.
+75. The async usage tracker SHALL preserve the same estimated usage contract as the sync tracker.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

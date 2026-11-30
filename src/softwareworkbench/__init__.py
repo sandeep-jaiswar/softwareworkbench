@@ -22,7 +22,7 @@ from .capabilities import available as available_capabilities, require as requir
 from .config import WorkbenchConfig
 from .anthropic import AnthropicProvider
 from .openai import OpenAIProvider
-from .usage import Usage, UsageTrackingProvider
+from .usage import AsyncUsageTrackingProvider, Usage, UsageTrackingProvider
 from .async_runtime import AsyncAgentRuntime
 from .redaction import redact
 
@@ -44,7 +44,7 @@ __all__ += ["available_capabilities", "require_capabilities"]
 __all__ += ["WorkbenchConfig"]
 __all__ += ["AnthropicProvider"]
 __all__ += ["OpenAIProvider"]
-__all__ += ["Usage", "UsageTrackingProvider"]
+__all__ += ["AsyncUsageTrackingProvider", "Usage", "UsageTrackingProvider"]
 __all__ += ["AsyncAgentRuntime"]
 __all__ += ["redact"]
 
