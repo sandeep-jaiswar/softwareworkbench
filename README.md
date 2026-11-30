@@ -53,6 +53,7 @@ operations run inside an event loop.
 The configuration factory accepts the same fallback, verification, and ODRL
 controls as direct construction.
 TOML deployments can declare policies under `[odrl.policies.<tool>]`.
+Set `runtime.max_attempts` to bound self-healing retries.
 
 Use `normalize_prompt()` to turn an unstructured request into a reviewable work
 specification before execution. The result includes deterministic review notes for

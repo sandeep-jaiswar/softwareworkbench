@@ -24,6 +24,7 @@ from .inspection import RunInspector
 from .learning import DspyOfflineLearner, LearningDataset
 from .cloudevents import CloudEventPublisher
 from .verification import AsyncVerifiedProvider, ResultVerifier, VerifiedProvider
+from .healing import SelfHealer
 from .specification import normalize_prompt
 from .semantic import SemanticToolchain
 from .capabilities import available as available_capabilities
@@ -41,7 +42,8 @@ class SoftwareWorkbench:
                  enforce_policy_version: bool = False, fallback_providers: tuple[Any, ...] = (),
                  include_semantic_tools: bool = True,
                  result_verifier: ResultVerifier | None = None,
-                 odrl_policies: dict[str, Any] | None = None) -> None:
+                 odrl_policies: dict[str, Any] | None = None,
+                 max_attempts: int = 3) -> None:
         self.provider = provider
         self.engine = engine
         self.log = log or EventLog()
@@ -53,6 +55,7 @@ class SoftwareWorkbench:
         self.enforce_policy_version = enforce_policy_version
         self.fallback_providers = tuple(fallback_providers)
         self.result_verifier = result_verifier
+        self.max_attempts = SelfHealer(max_attempts).max_attempts
         self.semantic = semantic or SemanticToolchain()
         self._run_context: ContextVar[str | None] = ContextVar(
             "softwareworkbench_run_id", default=None
@@ -186,7 +189,8 @@ class SoftwareWorkbench:
                    enforce_policy_version=config.enforce_policy_version,
                    fallback_providers=fallback_providers,
                    result_verifier=result_verifier,
-                   odrl_policies=(config.odrl_policies if odrl_policies is None else odrl_policies))
+                   odrl_policies=(config.odrl_policies if odrl_policies is None else odrl_policies),
+                   max_attempts=config.max_attempts)
 
     def register_tool(self, spec: ToolSpec) -> "SoftwareWorkbench":
         self.tools.register(spec)
@@ -213,7 +217,8 @@ class SoftwareWorkbench:
                                model_name=self.model_name, policy_version=self.policy_version,
                                token_budget=self.token_budget, tools=self.allowed_tools,
                                enforce_policy_version=self.enforce_policy_version,
-                               fallback_providers=fallbacks)
+                               fallback_providers=fallbacks,
+                               healer=SelfHealer(self.max_attempts))
         try:
             return runtime.run(goal, initial_facts=facts)
         finally:
@@ -268,7 +273,8 @@ class SoftwareWorkbench:
                                     token_budget=self.token_budget,
                                     enforce_policy_version=self.enforce_policy_version,
                                     tools=self.allowed_tools,
-                                    fallback_providers=fallbacks)
+                                    fallback_providers=fallbacks,
+                                    healer=SelfHealer(self.max_attempts))
         try:
             return await runtime.run(goal, initial_facts=facts)
         finally:

@@ -214,6 +214,8 @@ durable-store work from the event loop and await lifecycle-event commits.
 The configuration factory SHALL preserve declared fallback providers, result
 verification, and ODRL tool policies.
 TOML configuration SHALL support ODRL policies under `odrl.policies`.
+TOML configuration SHALL expose the bounded self-healing limit as
+`runtime.max_attempts`.
 PROV-O tool success events SHALL include the canonical activity, entity, and
 `prov_o` relations used for the provenance result.
 Direct semantic-tool calls SHALL use the same allow-list and ODRL authorization

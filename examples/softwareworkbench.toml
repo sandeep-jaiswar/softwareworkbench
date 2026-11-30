@@ -2,6 +2,7 @@
 model = "Qwen/Qwen3-8B"
 policy_version = "rego-v1"
 enforce_policy_version = true
+max_attempts = 3
 tools = ["search"]
 event_log = "./var/softwareworkbench-events.jsonl"
 

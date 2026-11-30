@@ -15,6 +15,7 @@ class WorkbenchConfig:
     policy_version: str = "rego-v1"
     input_tokens: int = 4096
     output_tokens: int = 1024
+    max_attempts: int = 3
     tools: tuple[str, ...] = ()
     enforce_policy_version: bool = False
     event_log: str | None = None
@@ -56,6 +57,7 @@ class WorkbenchConfig:
             policy_version=str(runtime.get("policy_version", cls.policy_version)),
             input_tokens=int(budget.get("input", cls.input_tokens)),
             output_tokens=int(budget.get("output", cls.output_tokens)),
+            max_attempts=int(runtime.get("max_attempts", cls.max_attempts)),
             tools=tools,
             enforce_policy_version=bool(runtime.get("enforce_policy_version", cls.enforce_policy_version)),
             event_log=str(event_log) if event_log is not None else None,
