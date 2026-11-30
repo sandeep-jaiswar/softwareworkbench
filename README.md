@@ -47,6 +47,7 @@ Pass `result_verifier=ResultVerifier(...)` to enforce the provider result contra
 for the workbench and all declared fallback providers.
 Pass `context_items=(...)` to `run()` or `run_async()` to select deterministic,
 priority-ordered context under the configured input-token budget.
+Pass `odrl_policies={...}` to bind ODRL authorization to registered tools.
 
 Use `normalize_prompt()` to turn an unstructured request into a reviewable work
 specification before execution. The result includes deterministic review notes for

@@ -60,6 +60,19 @@ def test_workbench_binds_tool_events_to_its_log_and_bus():
     assert [event.kind for event in received] == ["tool.called", "tool.succeeded"]
 
 
+def test_workbench_binds_odrl_policies_to_registered_tools():
+    workbench = SoftwareWorkbench(
+        Provider(), allowed_tools=("echo",),
+        odrl_policies={"echo": {"permission": [{"tool": "echo", "arguments": {"allowed": True}}]}},
+    )
+    workbench.register_tool(ToolSpec("echo", "Echo", {
+        "type": "object", "properties": {"allowed": {"type": "boolean"}},
+        "required": ["allowed"],
+    }, lambda _: "ok"))
+    assert workbench.call_tool("echo", {"allowed": False}).error == "PermissionError"
+    assert workbench.call_tool("echo", {"allowed": True}).ok
+
+
 def test_workbench_tool_events_include_active_run_id():
     workbench = SoftwareWorkbench(Provider(), allowed_tools=("echo",))
     workbench.register_tool(ToolSpec("echo", "Echo", {

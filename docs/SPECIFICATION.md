@@ -207,6 +207,7 @@ under the configured input-token budget for synchronous and asynchronous runs.
 Asynchronous budget and failover provider wrappers SHALL offload synchronous
 implementations from the event loop.
 Synchronous execution SHALL not silently drop awaitable event consumers.
+The composition API SHALL expose ODRL policies for registered-tool authorization.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.
 The run manifest includes an input fingerprint so different inputs cannot share a run identity.
 Replay and inspection select the latest run by default or an explicit run ID.

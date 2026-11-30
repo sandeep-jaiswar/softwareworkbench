@@ -40,7 +40,8 @@ class SoftwareWorkbench:
                  allowed_tools: tuple[str, ...] = (), semantic: SemanticToolchain | None = None,
                  enforce_policy_version: bool = False, fallback_providers: tuple[Any, ...] = (),
                  include_semantic_tools: bool = True,
-                 result_verifier: ResultVerifier | None = None) -> None:
+                 result_verifier: ResultVerifier | None = None,
+                 odrl_policies: dict[str, Any] | None = None) -> None:
         self.provider = provider
         self.engine = engine
         self.log = log or EventLog()
@@ -58,6 +59,7 @@ class SoftwareWorkbench:
         )
         self._last_run_id: str | None = None
         self.tools = ToolRegistry(ToolPolicy(allowed_tools), semantic=self.semantic,
+                                  odrl_policies=odrl_policies,
                                   event_sink=self._record_tool_event)
         if include_semantic_tools:
             self._register_semantic_tools()
