@@ -9,3 +9,10 @@ def test_capabilities_command(capsys):
 def test_specify_command(capsys):
     assert main(["specify", "Build a workflow."]) == 0
     assert "PURPOSE: Build a workflow." in capsys.readouterr().out
+
+
+def test_package_module_entry_point_exists():
+    from pathlib import Path
+    import softwareworkbench
+
+    assert (Path(softwareworkbench.__file__).parent / "__main__.py").exists()

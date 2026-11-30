@@ -44,6 +44,8 @@ specification before execution.
 ```powershell
 softwareworkbench capabilities
 softwareworkbench specify "Build an invoice workflow."
+# Equivalent module form:
+python -m softwareworkbench capabilities
 ```
 
 Runtime controls can be loaded from [`examples/softwareworkbench.toml`](examples/softwareworkbench.toml)
