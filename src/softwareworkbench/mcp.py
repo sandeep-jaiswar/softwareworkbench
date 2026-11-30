@@ -1,0 +1,70 @@
+"""Minimal stateless MCP JSON-RPC server for the registered tool surface."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from .runtime import canonical
+from .tools import ToolRegistry
+
+
+class McpServer:
+    """Handle MCP tool requests without owning a transport.
+
+    A stdio or Streamable HTTP adapter can pass decoded JSON-RPC messages to
+    ``handle``. The server is stateless and keeps authorization in ToolRegistry.
+    """
+
+    def __init__(self, registry: ToolRegistry, *, name: str = "softwareworkbench", version: str = "0.1.0") -> None:
+        self.registry = registry
+        self.name = name
+        self.version = version
+
+    def handle(self, request: dict[str, Any]) -> dict[str, Any] | None:
+        if request.get("jsonrpc") != "2.0" or "method" not in request:
+            return self._error(request.get("id"), -32600, "Invalid Request")
+        request_id = request.get("id")
+        method = request["method"]
+        params = request.get("params", {})
+        if method == "server/discover":
+            result = {"serverInfo": {"name": self.name, "version": self.version},
+                      "capabilities": {"tools": {}}}
+        elif method == "tools/list":
+            result = {"tools": self.registry.list_tools()}
+        elif method == "tools/call":
+            result = self._call(params)
+        else:
+            return self._error(request_id, -32601, "Method not found")
+        if "id" not in request:
+            return None
+        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+    def _call(self, params: dict[str, Any]) -> dict[str, Any]:
+        name = params.get("name")
+        arguments = params.get("arguments", {})
+        result = self.registry.call_tool(name, arguments)
+        if result.ok:
+            return {"content": [{"type": "text", "text": canonical(result.output)}],
+                    "structuredContent": result.output}
+        return {"content": [{"type": "text", "text": result.error or "tool failed"}], "isError": True}
+
+    def serve_stdio(self, reader: Any, writer: Any) -> None:
+        """Serve one JSON-RPC message per UTF-8 line.
+
+        The method owns no process and does not print diagnostics to stdout.
+        A host can provide ``sys.stdin`` and ``sys.stdout`` or test streams.
+        """
+        for line in reader:
+            if not line.strip():
+                continue
+            request = json.loads(line)
+            response = self.handle(request)
+            if response is not None:
+                writer.write(canonical(response) + "\n")
+                writer.flush()
+
+    @staticmethod
+    def _error(request_id: Any, code: int, message: str) -> dict[str, Any]:
+        return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
+

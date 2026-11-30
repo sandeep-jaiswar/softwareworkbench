@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 from copy import deepcopy
 from typing import Any, Callable, Protocol
+from .controls import RunManifest, TokenBudget
 
 
 def canonical(value: Any) -> str:
@@ -25,7 +26,7 @@ class Event:
     event_id: str = ""
 
     def seal(self, sequence: int) -> "Event":
-        payload = deepcopy(self.payload)
+        payload = json.loads(canonical(deepcopy(self.payload)))
         body = {"kind": self.kind, "payload": payload, "sequence": sequence}
         digest = sha256(canonical(body).encode()).hexdigest()
         return Event(self.kind, payload, sequence, digest)
@@ -90,7 +91,10 @@ class DecisionEngine(Protocol):
 class AgentRuntime:
     def __init__(self, provider: ImplementationProvider, *, log: EventLog | None = None,
                  decide: Callable[[ExecutionState], Decision] | None = None,
-                 engine: DecisionEngine | None = None) -> None:
+                 engine: DecisionEngine | None = None, healer: Any | None = None,
+                 bus: Any | None = None, model_name: str | None = None,
+                 token_budget: TokenBudget | None = None, policy_version: str = "rego-v1",
+                 tools: tuple[str, ...] = ()) -> None:
         self.provider = provider
         self.log = log or EventLog()
         if decide is not None and engine is not None:
@@ -99,18 +103,40 @@ class AgentRuntime:
             from .rego import RegoFixtureEngine
             engine = RegoFixtureEngine()
         self._decide = decide or engine.decide
+        if healer is None:
+            from .healing import SelfHealer
+            healer = SelfHealer()
+        self.healer = healer
+        self.bus = bus
+        self.model_name = model_name or type(provider).__name__
+        self.token_budget = token_budget or TokenBudget(4096, 1024)
+        self.policy_version = policy_version
+        self.tools = tuple(sorted(set(tools)))
+        self._run_id: str | None = None
+
+    def _emit(self, event: Event) -> Event:
+        if self._run_id is not None and "run_id" not in event.payload:
+            event = Event(event.kind, {**event.payload, "run_id": self._run_id})
+        committed = self.log.append(event)
+        if self.bus is not None:
+            self.bus.publish(committed)
+        return committed
 
     def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
         state = ExecutionState(goal, dict(initial_facts or {}))
-        self.log.append(Event("run.started", {"goal": goal}))
-        while not state.completed and state.attempts < 3:
+        manifest = RunManifest.create(goal, policy_version=self.policy_version, model=self.model_name,
+                                      budget=self.token_budget, tools=self.tools, inputs=state.facts)
+        self._run_id = manifest.run_id
+        self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
+                                          "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
+        while not state.completed and state.attempts < self.healer.max_attempts:
             decision = validate_decision(self._decide(state))
-            self.log.append(Event("decision.made", {"decision": decision.__dict__}))
+            self._emit(Event("decision.made", {"decision": decision.__dict__}))
             if decision.action == "finish":
                 state.completed = True
                 break
             if decision.action == "repair":
-                self.log.append(Event("run.repair_requested", decision.arguments))
+                self._emit(Event("run.repair_requested", decision.arguments))
                 state.attempts += 1
                 continue
             try:
@@ -118,18 +144,22 @@ class AgentRuntime:
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)
-                self.log.append(Event("effect.succeeded", {"action": decision.action, "result": result}))
+                self._emit(Event("effect.succeeded", {"action": decision.action, "result": result}))
                 state.facts.update(result)
                 state.attempts = 0
                 if decision.action == "implement":
                     state.completed = True
             except Exception as exc:  # boundary: failure becomes data, then bounded repair
                 state.attempts += 1
-                self.log.append(Event("effect.failed", {"action": decision.action, "error": type(exc).__name__}))
-                self.log.append(Event("run.repair_requested", {
+                self._emit(Event("effect.failed", {"action": decision.action, "error": type(exc).__name__}))
+                repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
+                self._emit(Event("run.repair_requested", {
                     "attempt": state.attempts,
                     "reason": type(exc).__name__,
+                    "action": repair.name,
                 }))
-        self.log.append(Event("run.completed", {"completed": state.completed, "attempts": state.attempts}))
+                if repair.name == "stop":
+                    break
+        self._emit(Event("run.completed", {"completed": state.completed, "attempts": state.attempts}))
         return state
 

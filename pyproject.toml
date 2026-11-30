@@ -8,6 +8,13 @@ version = "0.1.0"
 description = "Deterministic event-driven runtime for agentic workflows"
 requires-python = ">=3.11"
 
+[project.optional-dependencies]
+langchain = ["langchain-core>=0.3"]
+langgraph = ["langgraph>=0.2"]
+semantic = ["pydantic>=2", "rdflib>=7", "pyshacl>=0.30"]
+dspy = ["dspy-ai>=2"]
+all = ["langchain-core>=0.3", "langgraph>=0.2", "pydantic>=2", "rdflib>=7", "pyshacl>=0.30", "dspy-ai>=2"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 addopts = "-q"

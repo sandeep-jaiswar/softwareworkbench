@@ -1,0 +1,118 @@
+"""Event delivery, idempotent consumers, and deterministic replay."""
+
+from __future__ import annotations
+
+from typing import Callable, Iterable
+from pathlib import Path
+import json
+import threading
+
+from .runtime import Event, EventLog, ExecutionState
+
+
+class InMemoryEventBus:
+    """At-least-once bus used for tests and local development."""
+
+    def __init__(self) -> None:
+        self._handlers: list[Callable[[Event], None]] = []
+
+    def subscribe(self, handler: Callable[[Event], None]) -> None:
+        self._handlers.append(handler)
+
+    def publish(self, event: Event) -> None:
+        for handler in tuple(self._handlers):
+            handler(event)
+
+
+class ReceiptStore:
+    def __init__(self) -> None:
+        self._receipts: set[tuple[str, str]] = set()
+        self._pending: set[tuple[str, str]] = set()
+        self._lock = threading.Lock()
+
+    def claim(self, consumer: str, event_id: str) -> bool:
+        key = (consumer, event_id)
+        with self._lock:
+            if key in self._receipts or key in self._pending:
+                return False
+            self._pending.add(key)
+            return True
+
+    def commit(self, consumer: str, event_id: str) -> None:
+        with self._lock:
+            key = (consumer, event_id)
+            self._pending.discard(key)
+            self._receipts.add(key)
+
+    def release(self, consumer: str, event_id: str) -> None:
+        with self._lock:
+            self._pending.discard((consumer, event_id))
+
+
+class JsonlReceiptStore(ReceiptStore):
+    def __init__(self, path: str | Path) -> None:
+        super().__init__()
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if self.path.exists():
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                consumer, event_id = json.loads(line)
+                self._receipts.add((consumer, event_id))
+
+    def commit(self, consumer: str, event_id: str) -> None:
+        super().commit(consumer, event_id)
+        with self.path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps([consumer, event_id], separators=(",", ":")) + "\n")
+            stream.flush()
+            import os
+            os.fsync(stream.fileno())
+
+
+class IdempotentConsumer:
+    def __init__(self, name: str, handler: Callable[[Event], None], *, receipts: ReceiptStore | None = None) -> None:
+        self.name = name
+        self.handler = handler
+        self.receipts = receipts or ReceiptStore()
+
+    def __call__(self, event: Event) -> None:
+        if self.receipts.claim(self.name, event.event_id):
+            try:
+                self.handler(event)
+            except Exception:
+                self.receipts.release(self.name, event.event_id)
+                raise
+            self.receipts.commit(self.name, event.event_id)
+
+
+class ExecutionReplayer:
+    """Rebuild execution state from committed events without calling a provider."""
+
+    def replay(self, events: Iterable[Event], *, run_id: str | None = None) -> ExecutionState:
+        source = tuple(events)
+        if run_id is None:
+            starts = [event for event in source if event.kind == "run.started"]
+            if not starts:
+                raise ValueError("event stream does not contain run.started")
+            run_id = starts[-1].payload["run_id"]
+        source = tuple(event for event in source if event.payload.get("run_id") == run_id)
+        state: ExecutionState | None = None
+        for event in source:
+            if event.kind == "run.started":
+                state = ExecutionState(event.payload["goal"])
+            elif state is None:
+                raise ValueError("event stream does not start with run.started")
+            elif event.kind == "effect.succeeded":
+                result = event.payload["result"]
+                state.facts.update(result)
+                state.attempts = 0
+                if event.payload["action"] == "implement":
+                    state.completed = True
+            elif event.kind == "effect.failed":
+                state.attempts += 1
+            elif event.kind == "run.completed":
+                state.completed = event.payload["completed"]
+                state.attempts = event.payload["attempts"]
+        if state is None:
+            raise ValueError("event stream is empty")
+        return state
+

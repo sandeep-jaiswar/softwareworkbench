@@ -19,5 +19,26 @@ python -m pytest
 The initial slice is intentionally small: typed events, canonical hashing, an
 OPA/Rego policy, Qwen3 provider adapters, offline learning proposals, and bounded
 self-healing.
+
+Event delivery is at-least-once by design. Consumers use receipt-based idempotency,
+and execution state can be rebuilt from the committed event stream without model
+or provider calls.
+
+Each run emits a deterministic manifest with its Rego policy version, model,
+token budget, authorized tools, and stable run ID.
+
+LangChain Runnables and compiled LangGraph graphs can be used as implementation
+providers. A `ResultVerifier` can reject missing, unexpected, or incorrectly typed
+fields before provider output changes execution state.
+
+Tools use a controlled registry with deterministic `list_tools` and `call_tool`
+operations. Each tool has an explicit schema and must pass the runtime allow-list
+before execution.
+
+Application code can use `SoftwareWorkbench` to compose the provider, Rego engine,
+event log, tools, MCP server, and replay support behind one framework API.
+
+Use `normalize_prompt()` to turn an unstructured request into a reviewable work
+specification before execution.
 See [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) for the ASD-STE100-style contract.
 

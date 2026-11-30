@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, Callable
 import json
 import urllib.request
+import subprocess
 
 from .runtime import Decision, ExecutionState
 
@@ -62,4 +63,27 @@ class OpaHttpDecisionEngine:
         if not isinstance(response, dict) or not isinstance(response.get("result"), dict):
             raise ValueError("OPA response must contain an object result")
         return decision_from_result(response["result"])
+
+
+class OpaCliDecisionEngine:
+    """Evaluate a Rego bundle with the official ``opa eval`` CLI."""
+
+    def __init__(self, policy_file: str, query: str = "data.softwareworkbench.decision.decision", *,
+                 binary: str = "opa", runner: Any | None = None) -> None:
+        self.policy_file = policy_file
+        self.query = query
+        self.binary = binary
+        self.runner = runner or subprocess.run
+
+    def decide(self, state: ExecutionState) -> Decision:
+        input_data = {"goal": state.goal, "facts": state.facts,
+                      "attempts": state.attempts, "completed": state.completed}
+        completed = self.runner([self.binary, "eval", "--format=json", "--data", self.policy_file,
+                                 "--stdin-input", self.query], input=json.dumps(input_data),
+                                capture_output=True, text=True, check=True)
+        try:
+            values = json.loads(completed.stdout)["result"][0]["expressions"][0]["value"]
+            return decision_from_result(values)
+        except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("OPA CLI response does not match the decision schema") from exc
 

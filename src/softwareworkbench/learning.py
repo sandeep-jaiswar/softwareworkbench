@@ -9,6 +9,31 @@ import json
 from pathlib import Path
 
 from .runtime import canonical
+from .runtime import Event
+
+
+class LearningDataset:
+    """Build stable offline examples from decision/effect event pairs."""
+
+    def __init__(self, examples: tuple[dict[str, Any], ...]) -> None:
+        self.examples = examples
+
+    @classmethod
+    def from_events(cls, events: list[Event] | tuple[Event, ...]) -> "LearningDataset":
+        examples: list[dict[str, Any]] = []
+        pending: dict[str, Any] | None = None
+        for event in events:
+            if event.kind == "decision.made":
+                pending = event.payload["decision"]
+            elif pending is not None and event.kind in {"effect.succeeded", "effect.failed"}:
+                examples.append({"decision": pending, "outcome": event.kind,
+                                 "result": event.payload.get("result"),
+                                 "error": event.payload.get("error")})
+                pending = None
+        return cls(tuple(examples))
+
+    def as_dspy_examples(self) -> list[dict[str, Any]]:
+        return [dict(example) for example in self.examples]
 
 
 @dataclass(frozen=True)
@@ -68,10 +93,12 @@ class DspyOfflineLearner:
         self.optimizer = optimizer
         self.evaluator = evaluator
 
-    def propose(self, program: Any, trainset: list[Any], *, source_policy: str) -> LearningProposal:
+    def propose(self, program: Any, trainset: list[Any], *, source_policy: str,
+                evidence: list[Any] | tuple[Any, ...] = ()) -> LearningProposal:
         candidate = self.optimizer.compile(program, trainset=trainset)
         metric = float(self.evaluator(candidate))
         candidate_policy = canonical({"program": repr(candidate), "metric": metric})
         proposal_id = sha256(canonical({"source": source_policy, "candidate": candidate_policy}).encode()).hexdigest()
-        return LearningProposal(proposal_id, source_policy, candidate_policy, metric, tuple())
+        evidence_ids = tuple(sha256(canonical(item).encode()).hexdigest() for item in evidence)
+        return LearningProposal(proposal_id, source_policy, candidate_policy, metric, evidence_ids)
 

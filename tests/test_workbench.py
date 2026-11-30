@@ -1,0 +1,32 @@
+from softwareworkbench.runtime import EventLog
+from softwareworkbench.tools import ToolSpec
+from softwareworkbench.workbench import SoftwareWorkbench
+
+
+class Provider:
+    def implement(self, decision):
+        return {"facts": "seen"} if decision.action == "inspect" else {"answer": "done"}
+
+
+def test_workbench_composes_run_tools_mcp_and_replay():
+    workbench = SoftwareWorkbench(Provider(), log=EventLog(), allowed_tools=("echo",))
+    workbench.register_tool(ToolSpec("echo", "Echo", {"type": "object", "properties": {}, "required": []}, lambda _: "ok"))
+    state = workbench.run("goal")
+    assert state.completed
+    assert workbench.replay().facts == state.facts
+    assert workbench.mcp_server().handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"][0]["name"] == "echo"
+
+
+def test_workbench_normalizes_raw_prompt_before_execution():
+    workbench = SoftwareWorkbench(Provider())
+    state = workbench.run_prompt("Build an invoice workflow.")
+    assert state.goal == "Build an invoice workflow."
+    assert "PURPOSE: Build an invoice workflow." in state.facts["work_specification"]
+
+
+def test_workbench_exposes_configured_semantic_toolchain():
+    from softwareworkbench.semantic import SemanticToolchain
+
+    workbench = SoftwareWorkbench(Provider(), semantic=SemanticToolchain(odrl=lambda request, policy: request == policy))
+    assert workbench.authorize("request", "request") is True
+    assert workbench.provenance("run", {"x": 1}).prov_o()

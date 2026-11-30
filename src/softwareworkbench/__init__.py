@@ -2,12 +2,37 @@
 
 from .runtime import AgentRuntime, Decision, Event, EventLog, ExecutionState
 from .storage import JsonlEventLog
-from .rego import OpaHttpDecisionEngine, RegoFixtureEngine
+from .rego import OpaCliDecisionEngine, OpaHttpDecisionEngine, RegoFixtureEngine
 from .qwen import Qwen3Provider, SglangQwen3Provider, VllmQwen3Provider
 from .healing import RepairAction, SelfHealer
-from .learning import LearningProposalStore
+from .learning import LearningDataset, LearningProposalStore
+from .events import ExecutionReplayer, IdempotentConsumer, InMemoryEventBus, JsonlReceiptStore, ReceiptStore
+from .controls import ContextItem, ContextSelector, RunManifest, TokenBudget, ToolPolicy
+from .verification import ResultVerifier, VerifiedProvider
+from .adapters import LangChainRunnableProvider, LangGraphProvider
+from .tools import ToolRegistry, ToolResult, ToolSpec
+from .mcp import McpServer
+from .workbench import SoftwareWorkbench
+from .inspection import RunInspector, RunReport
+from .providers import AllProvidersFailed, FailoverProvider
+from .cloudevents import from_cloudevent, to_cloudevent
+from .specification import WorkSpecification, normalize_prompt
+from .semantic import ProvenanceRecord, SemanticToolchain
+from .capabilities import available as available_capabilities, require as require_capabilities
 
 __all__ = ["AgentRuntime", "Decision", "Event", "EventLog", "ExecutionState", "JsonlEventLog",
-           "OpaHttpDecisionEngine", "RegoFixtureEngine", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
-           "RepairAction", "SelfHealer", "LearningProposalStore"]
+           "OpaCliDecisionEngine", "OpaHttpDecisionEngine", "RegoFixtureEngine", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
+           "RepairAction", "SelfHealer", "LearningDataset", "LearningProposalStore"]
+__all__ += ["ExecutionReplayer", "IdempotentConsumer", "InMemoryEventBus", "JsonlReceiptStore", "ReceiptStore"]
+__all__ += ["ContextItem", "ContextSelector", "RunManifest", "TokenBudget", "ToolPolicy"]
+__all__ += ["ResultVerifier", "VerifiedProvider", "LangChainRunnableProvider", "LangGraphProvider"]
+__all__ += ["ToolRegistry", "ToolResult", "ToolSpec"]
+__all__ += ["McpServer"]
+__all__ += ["SoftwareWorkbench"]
+__all__ += ["RunInspector", "RunReport"]
+__all__ += ["AllProvidersFailed", "FailoverProvider"]
+__all__ += ["from_cloudevent", "to_cloudevent"]
+__all__ += ["WorkSpecification", "normalize_prompt"]
+__all__ += ["ProvenanceRecord", "SemanticToolchain"]
+__all__ += ["available_capabilities", "require_capabilities"]
 

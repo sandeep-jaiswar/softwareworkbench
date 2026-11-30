@@ -26,6 +26,14 @@ class RunnableProvider:
         return {self.output_key: output}
 
 
+class LangChainRunnableProvider(RunnableProvider):
+    """Named adapter for a LangChain Runnable with the standard ``invoke`` API."""
+
+
+class LangGraphProvider(RunnableProvider):
+    """Adapter for a compiled LangGraph graph with the standard ``invoke`` API."""
+
+
 class CallableProvider:
     def __init__(self, implementation: Callable[[Decision], dict[str, Any]]) -> None:
         self.implementation = implementation

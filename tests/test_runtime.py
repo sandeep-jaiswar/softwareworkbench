@@ -39,6 +39,7 @@ def test_provider_failure_is_bounded_and_recorded_as_repair():
     assert state.attempts == 3
     assert kinds.count("effect.failed") == 3
     assert kinds.count("run.repair_requested") == 3
+    assert runtime.log.all()[-2].payload["action"] == "stop"
 
 
 def test_jsonl_log_reloads_and_verifies_integrity(tmp_path):

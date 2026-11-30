@@ -7,12 +7,15 @@ import json
 import urllib.request
 
 from .runtime import Decision
+from .controls import TokenBudget
 
 
 class Qwen3Provider:
-    def __init__(self, base_url: str, model: str = "Qwen/Qwen3-8B", *, transport: Callable[[str, bytes], bytes] | None = None) -> None:
+    def __init__(self, base_url: str, model: str = "Qwen/Qwen3-8B", *, budget: TokenBudget | None = None,
+                 transport: Callable[[str, bytes], bytes] | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
+        self.budget = budget or TokenBudget(4096, 1024)
         self.transport = transport or self._request
 
     @staticmethod
@@ -22,7 +25,7 @@ class Qwen3Provider:
             return response.read()
 
     def implement(self, decision: Decision) -> dict[str, Any]:
-        body = {"model": self.model, "temperature": 0, "messages": [
+        body = {"model": self.model, "temperature": 0, "max_tokens": self.budget.output_tokens, "messages": [
             {"role": "system", "content": "Return a JSON object only. Do not add markdown."},
             {"role": "user", "content": json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)},
         ], "response_format": {"type": "json_object"}}

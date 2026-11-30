@@ -1,0 +1,25 @@
+from softwareworkbench.learning import DspyOfflineLearner, LearningDataset
+from softwareworkbench.runtime import Event
+
+
+def test_learning_dataset_pairs_decisions_with_effect_outcomes():
+    events = (
+        Event("decision.made", {"decision": {"action": "inspect"}}),
+        Event("effect.succeeded", {"action": "inspect", "result": {"facts": "seen"}}),
+        Event("decision.made", {"decision": {"action": "implement"}}),
+        Event("effect.failed", {"action": "implement", "error": "TimeoutError"}),
+    )
+    dataset = LearningDataset.from_events(events)
+    assert [item["outcome"] for item in dataset.examples] == ["effect.succeeded", "effect.failed"]
+    assert dataset.as_dspy_examples()[1]["error"] == "TimeoutError"
+
+
+def test_dspy_proposal_contains_hashed_evidence():
+    class Optimizer:
+        def compile(self, program, trainset):
+            return program
+
+    proposal = DspyOfflineLearner(Optimizer(), evaluator=lambda _: 1.0).propose(
+        "program", [], source_policy="rego-v1", evidence=[{"run": "abc"}])
+    assert len(proposal.evidence) == 1
+    assert len(proposal.evidence[0]) == 64

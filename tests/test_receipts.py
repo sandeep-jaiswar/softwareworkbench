@@ -1,0 +1,33 @@
+from softwareworkbench.events import IdempotentConsumer, JsonlReceiptStore
+from softwareworkbench.runtime import Event
+
+
+def test_failed_consumer_can_retry_before_receipt_commit():
+    attempts = []
+
+    def handler(event):
+        attempts.append(event.event_id)
+        if len(attempts) == 1:
+            raise RuntimeError("temporary")
+
+    consumer = IdempotentConsumer("projection", handler)
+    event = Event("x", {}).seal(1)
+    try:
+        consumer(event)
+    except RuntimeError:
+        pass
+    consumer(event)
+    consumer(event)
+    assert attempts == [event.event_id, event.event_id]
+
+
+def test_jsonl_receipts_survive_store_reload(tmp_path):
+    event = Event("x", {}).seal(1)
+    path = tmp_path / "receipts.jsonl"
+    first = JsonlReceiptStore(path)
+    consumer = IdempotentConsumer("projection", lambda _: None, receipts=first)
+    consumer(event)
+    second = JsonlReceiptStore(path)
+    called = []
+    IdempotentConsumer("projection", called.append, receipts=second)(event)
+    assert called == []

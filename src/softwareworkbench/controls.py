@@ -1,0 +1,79 @@
+"""Deterministic token, context, tool, and run-awareness controls."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from hashlib import sha256
+import json
+from typing import Iterable
+
+
+def canonical(value: object) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def estimate_tokens(text: str) -> int:
+    """Conservative, provider-neutral estimate used before a tokenizer is available."""
+    return max(1, (len(text.encode("utf-8")) + 3) // 4)
+
+
+@dataclass(frozen=True)
+class TokenBudget:
+    input_tokens: int
+    output_tokens: int
+
+    def __post_init__(self) -> None:
+        if self.input_tokens < 1 or self.output_tokens < 1:
+            raise ValueError("token budgets must be positive")
+
+
+@dataclass(frozen=True)
+class ContextItem:
+    key: str
+    text: str
+    priority: int = 0
+
+
+class ContextSelector:
+    def select(self, items: Iterable[ContextItem], budget: TokenBudget) -> tuple[ContextItem, ...]:
+        selected: list[ContextItem] = []
+        used = 0
+        for item in sorted(items, key=lambda value: (-value.priority, value.key)):
+            cost = estimate_tokens(item.text)
+            if used + cost <= budget.input_tokens:
+                selected.append(item)
+                used += cost
+        return tuple(selected)
+
+
+class ToolPolicy:
+    def __init__(self, allowed: Iterable[str] = ()) -> None:
+        self.allowed = frozenset(allowed)
+
+    def authorize(self, tool_name: str) -> None:
+        if tool_name not in self.allowed:
+            raise PermissionError(f"tool is not authorized: {tool_name}")
+
+
+@dataclass(frozen=True)
+class RunManifest:
+    run_id: str
+    goal: str
+    policy_version: str
+    model: str
+    budget: TokenBudget
+    tools: tuple[str, ...]
+    input_hash: str
+
+    @classmethod
+    def create(cls, goal: str, *, policy_version: str, model: str,
+               budget: TokenBudget, tools: Iterable[str] = (), inputs: object | None = None) -> "RunManifest":
+        normalized_tools = tuple(sorted(set(tools)))
+        input_hash = sha256(canonical(inputs if inputs is not None else {}).encode()).hexdigest()
+        identity = canonical({"goal": goal, "policy_version": policy_version,
+                              "model": model, "input_tokens": budget.input_tokens,
+                              "output_tokens": budget.output_tokens, "tools": normalized_tools,
+                              "input_hash": input_hash})
+        run_id = sha256(identity.encode()).hexdigest()
+        return cls(run_id, goal, policy_version, model, budget, normalized_tools, input_hash)
+

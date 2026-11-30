@@ -1,0 +1,85 @@
+"""High-level composition API for SoftwareWorkbench applications."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .controls import TokenBudget, ToolPolicy
+from .events import ExecutionReplayer, InMemoryEventBus
+from .mcp import McpServer
+from .runtime import AgentRuntime, DecisionEngine, EventLog, ImplementationProvider
+from .tools import ToolRegistry, ToolSpec
+from .inspection import RunInspector
+from .learning import LearningDataset
+from .specification import normalize_prompt
+from .semantic import SemanticToolchain
+from .capabilities import available as available_capabilities
+
+
+class SoftwareWorkbench:
+    """Compose policy, provider, events, tools, and replay into one application API."""
+
+    def __init__(self, provider: ImplementationProvider, *, engine: DecisionEngine | None = None,
+                 log: EventLog | None = None, model_name: str | None = None,
+                 policy_version: str = "rego-v1", token_budget: TokenBudget | None = None,
+                 allowed_tools: tuple[str, ...] = (), semantic: SemanticToolchain | None = None) -> None:
+        self.provider = provider
+        self.engine = engine
+        self.log = log or EventLog()
+        self.bus = InMemoryEventBus()
+        self.tools = ToolRegistry(ToolPolicy(allowed_tools))
+        self.model_name = model_name
+        self.policy_version = policy_version
+        self.token_budget = token_budget
+        self.allowed_tools = allowed_tools
+        self.semantic = semantic or SemanticToolchain()
+
+    def register_tool(self, spec: ToolSpec) -> "SoftwareWorkbench":
+        self.tools.register(spec)
+        return self
+
+    def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
+        runtime = AgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
+                               model_name=self.model_name, policy_version=self.policy_version,
+                               token_budget=self.token_budget, tools=self.allowed_tools)
+        return runtime.run(goal, initial_facts=initial_facts)
+
+    def run_prompt(self, prompt: str, *, initial_facts: dict[str, Any] | None = None):
+        specification = normalize_prompt(prompt)
+        facts = dict(initial_facts or {})
+        facts["work_specification"] = specification.render()
+        return self.run(specification.purpose, initial_facts=facts)
+
+    def mcp_server(self) -> McpServer:
+        return McpServer(self.tools)
+
+    def replay(self):
+        return ExecutionReplayer().replay(self.log.all())
+
+    def inspect(self):
+        return RunInspector().inspect(self.log.all())
+
+    def learning_dataset(self) -> LearningDataset:
+        return LearningDataset.from_events(self.log.all())
+
+    def validate(self, model: Any, value: Any) -> Any:
+        return self.semantic.pydantic(model, value)
+
+    def validate_shacl(self, data_graph: Any, shapes_graph: Any, **options: Any) -> Any:
+        return self.semantic.shacl_validate(data_graph, shapes_graph, **options)
+
+    def query(self, graph: Any, sparql: str) -> Any:
+        return self.semantic.sparql(graph, sparql)
+
+    def infer(self, graph: Any, rules: Any) -> Any:
+        return self.semantic.swrl_infer(graph, rules)
+
+    def authorize(self, request: Any, policy: Any) -> bool:
+        return self.semantic.odrl_authorize(request, policy)
+
+    def provenance(self, activity: str, payload: Any):
+        return self.semantic.provenance(activity, payload)
+
+    def capabilities(self) -> dict[str, bool]:
+        return available_capabilities()
+

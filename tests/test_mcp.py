@@ -1,0 +1,33 @@
+from softwareworkbench.controls import ToolPolicy
+from softwareworkbench.mcp import McpServer
+from softwareworkbench.tools import ToolRegistry, ToolSpec
+
+
+def server():
+    registry = ToolRegistry(ToolPolicy(["echo"]))
+    registry.register(ToolSpec("echo", "Echo input", {
+        "type": "object", "required": ["value"],
+        "properties": {"value": {"type": "string"}},
+    }, lambda args: {"value": args["value"]}))
+    return McpServer(registry)
+
+
+def test_mcp_discovery_and_tools_list():
+    mcp = server()
+    assert mcp.handle({"jsonrpc": "2.0", "id": 1, "method": "server/discover"})["result"]["capabilities"] == {"tools": {}}
+    assert mcp.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"][0]["name"] == "echo"
+
+
+def test_mcp_tool_call_returns_structured_content():
+    response = server().handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                                "params": {"name": "echo", "arguments": {"value": "ok"}}})
+    assert response["result"]["structuredContent"] == {"value": "ok"}
+    assert response["result"]["content"][0]["type"] == "text"
+
+
+def test_mcp_errors_are_json_rpc_errors_and_tool_failures_are_results():
+    mcp = server()
+    assert mcp.handle({"jsonrpc": "2.0", "id": 4, "method": "unknown"})["error"]["code"] == -32601
+    result = mcp.handle({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                         "params": {"name": "echo", "arguments": {}}})["result"]
+    assert result["isError"] is True
