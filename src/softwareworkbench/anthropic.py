@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Callable
+import asyncio
 import json
 import urllib.request
 
@@ -44,5 +45,17 @@ class AnthropicProvider:
             raise ValueError("Anthropic response is not valid structured output") from exc
         if not isinstance(result, dict):
             raise ValueError("Anthropic output must be an object")
+        return result
+
+
+class AsyncAnthropicProvider:
+    """Non-blocking wrapper for the deterministic Anthropic adapter."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self.provider = AnthropicProvider(*args, **kwargs)
+
+    async def implement(self, decision: Decision) -> dict[str, Any]:
+        result = await asyncio.to_thread(self.provider.implement, decision)
+        self.last_usage = getattr(self.provider, "last_usage", None)
         return result
 

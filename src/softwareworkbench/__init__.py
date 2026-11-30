@@ -29,8 +29,8 @@ from .specification import WorkSpecification, normalize_prompt
 from .semantic import ProvenanceRecord, SemanticToolchain
 from .capabilities import available as available_capabilities, require as require_capabilities
 from .config import WorkbenchConfig
-from .anthropic import AnthropicProvider
-from .openai import OpenAIProvider
+from .anthropic import AnthropicProvider, AsyncAnthropicProvider
+from .openai import AsyncOpenAIProvider, OpenAIProvider
 from .usage import AsyncUsageTrackingProvider, Usage, UsageTrackingProvider
 from .async_runtime import AsyncAgentRuntime
 from .redaction import redact
@@ -51,8 +51,8 @@ __all__ += ["WorkSpecification", "normalize_prompt"]
 __all__ += ["ProvenanceRecord", "SemanticToolchain"]
 __all__ += ["available_capabilities", "require_capabilities"]
 __all__ += ["WorkbenchConfig"]
-__all__ += ["AnthropicProvider"]
-__all__ += ["OpenAIProvider"]
+__all__ += ["AnthropicProvider", "AsyncAnthropicProvider"]
+__all__ += ["OpenAIProvider", "AsyncOpenAIProvider"]
 __all__ += ["AsyncUsageTrackingProvider", "Usage", "UsageTrackingProvider"]
 __all__ += ["AsyncAgentRuntime"]
 __all__ += ["redact"]
