@@ -64,6 +64,20 @@ class McpServer:
                 writer.write(canonical(response) + "\n")
                 writer.flush()
 
+    def handle_http(self, body: bytes, *, protocol_version: str | None = None) -> tuple[int, dict[str, str], bytes]:
+        """Handle one Streamable HTTP JSON-RPC request without owning a web server."""
+        if protocol_version is None:
+            return 400, {"content-type": "application/json"}, json.dumps(
+                self._error(None, -32600, "MCP protocol version is required")).encode()
+        try:
+            response = self.handle(json.loads(body))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return 400, {"content-type": "application/json"}, json.dumps(
+                self._error(None, -32600, "Invalid JSON-RPC body")).encode()
+        if response is None:
+            return 202, {}, b""
+        return 200, {"content-type": "application/json", "MCP-Protocol-Version": protocol_version}, canonical(response).encode()
+
     @staticmethod
     def _error(request_id: Any, code: int, message: str) -> dict[str, Any]:
         return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}

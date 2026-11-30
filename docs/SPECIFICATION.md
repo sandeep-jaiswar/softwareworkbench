@@ -46,8 +46,9 @@ The runtime must support replay.
 23. The tool surface SHALL expose JSON-RPC 2.0 MCP methods `server/discover`, `tools/list`, and `tools/call`.
 24. The MCP boundary SHALL support newline-delimited JSON-RPC over standard input and output.
 25. The MCP boundary SHALL return no response for a notification.
-26. The framework SHALL provide one composition API for runtime, tools, MCP, and replay.
-27. The framework SHALL derive a run report from events without model calls.
+26. The MCP boundary SHALL support a transport-neutral Streamable HTTP handler.
+27. The framework SHALL provide one composition API for runtime, tools, MCP, and replay.
+28. The framework SHALL derive a run report from events without model calls.
 28. Offline learning SHALL derive examples from recorded decisions and outcomes.
 29. Learning proposals SHALL contain hashes of their evidence.
 30. Provider failover SHALL use declared order and SHALL not change the decision.
