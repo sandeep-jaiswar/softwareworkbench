@@ -82,14 +82,18 @@ class ToolRegistry:
     def list_tools(self) -> list[dict[str, Any]]:
         return [self._tools[name].public() for name in sorted(self._tools)]
 
+    def authorize(self, name: str, arguments: dict[str, Any]) -> None:
+        """Apply the shared allow-list and ODRL gate without executing a tool."""
+        self.policy.authorize(name)
+        if name in self.odrl_policies:
+            if self.semantic is None or not self.semantic.odrl_authorize(
+                    {"tool": name, "arguments": arguments}, self.odrl_policies[name]):
+                raise PermissionError(f"ODRL policy denied tool: {name}")
+
     def call_tool(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         self._emit("tool.called", {"name": name, "arguments": arguments})
         try:
-            self.policy.authorize(name)
-            if name in self.odrl_policies:
-                if self.semantic is None or not self.semantic.odrl_authorize(
-                        {"tool": name, "arguments": arguments}, self.odrl_policies[name]):
-                    raise PermissionError(f"ODRL policy denied tool: {name}")
+            self.authorize(name, arguments)
             spec = self._tools[name]
             self._validate(spec.input_schema, arguments, spec.input_model)
             output = spec.handler(arguments)
@@ -107,11 +111,7 @@ class ToolRegistry:
         """Call a registered tool while awaiting an async handler when needed."""
         await self._emit_async("tool.called", {"name": name, "arguments": arguments})
         try:
-            self.policy.authorize(name)
-            if name in self.odrl_policies:
-                if self.semantic is None or not self.semantic.odrl_authorize(
-                        {"tool": name, "arguments": arguments}, self.odrl_policies[name]):
-                    raise PermissionError(f"ODRL policy denied tool: {name}")
+            self.authorize(name, arguments)
             spec = self._tools[name]
             self._validate(spec.input_schema, arguments, spec.input_model)
             output = spec.handler(arguments)

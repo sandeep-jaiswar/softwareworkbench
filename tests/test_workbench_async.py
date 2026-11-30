@@ -17,7 +17,7 @@ def test_workbench_exposes_async_execution():
 
 def test_workbench_replays_events_to_async_consumers():
     async def run():
-        workbench = SoftwareWorkbench(Provider())
+        workbench = SoftwareWorkbench(Provider(), allowed_tools=("odrl.authorize",))
         await workbench.run_async("goal")
         received = []
         workbench.bus.subscribe(lambda event: received.append(event))
@@ -86,7 +86,7 @@ def test_workbench_async_tool_events_offload_durable_commits(tmp_path):
 
 def test_workbench_async_semantic_tools_await_lifecycle_consumers():
     async def run():
-        workbench = SoftwareWorkbench(Provider())
+        workbench = SoftwareWorkbench(Provider(), allowed_tools=("odrl.authorize",))
         events = []
 
         async def consume(event):

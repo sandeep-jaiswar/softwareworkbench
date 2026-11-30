@@ -1,3 +1,5 @@
+import pytest
+
 from softwareworkbench.runtime import EventLog
 from softwareworkbench.tools import ToolSpec
 from softwareworkbench.workbench import SoftwareWorkbench
@@ -145,7 +147,9 @@ def test_workbench_selects_context_by_priority_and_budget():
 def test_workbench_exposes_configured_semantic_toolchain():
     from softwareworkbench.semantic import SemanticToolchain
 
-    workbench = SoftwareWorkbench(Provider(), semantic=SemanticToolchain(odrl=lambda request, policy: request == policy))
+    workbench = SoftwareWorkbench(
+        Provider(), allowed_tools=("odrl.authorize",),
+        semantic=SemanticToolchain(odrl=lambda request, policy: request == policy))
     assert workbench.authorize("request", "request") is True
     assert workbench.provenance("run", {"x": 1}).prov_o()
     assert workbench.semantic_tools() == SemanticToolchain.OPERATIONS
@@ -157,7 +161,7 @@ def test_workbench_exposes_configured_semantic_toolchain():
 
 
 def test_provenance_tool_commits_prov_o_record():
-    workbench = SoftwareWorkbench(Provider())
+    workbench = SoftwareWorkbench(Provider(), allowed_tools=("prov-o.provenance",))
     result = workbench.call_semantic_tool("prov-o.provenance", {
         "activity": "invoice.run", "payload": {"invoice": 1},
     })
@@ -174,6 +178,13 @@ def test_semantic_tool_failures_are_committed():
     except ValueError:
         pass
     assert [event.kind for event in workbench.log.all()] == ["tool.called", "tool.failed"]
+
+
+def test_semantic_tool_boundary_enforces_allow_list():
+    workbench = SoftwareWorkbench(Provider())
+    with pytest.raises(PermissionError):
+        workbench.call_semantic_tool("odrl.authorize", {"request": {}, "policy": {}})
+    assert workbench.log.all()[-1].payload["error"] == "PermissionError"
 
 
 def test_workbench_proposes_learning_from_committed_history(tmp_path):

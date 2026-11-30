@@ -374,6 +374,8 @@ class SoftwareWorkbench:
         """Run one built-in semantic operation through the workbench boundary."""
         self._record_tool_event(Event("tool.called", {"name": name, "semantic": True}))
         try:
+            if name in self.semantic.operations():
+                self.tools.authorize(name, arguments)
             result = self.semantic.call(name, arguments)
             details = {"name": name, "semantic": True, "result_type": type(result).__name__}
             if name == "prov-o.provenance":
@@ -397,6 +399,8 @@ class SoftwareWorkbench:
 
         await emit(Event("tool.called", {"name": name, "semantic": True}))
         try:
+            if name in self.semantic.operations():
+                self.tools.authorize(name, arguments)
             result = await asyncio.to_thread(self.semantic.call, name, arguments)
             details = {"name": name, "semantic": True, "result_type": type(result).__name__}
             if name == "prov-o.provenance":
