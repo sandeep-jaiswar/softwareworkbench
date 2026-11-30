@@ -5,7 +5,7 @@ import pytest
 from softwareworkbench.learning import DspyOfflineLearner
 from softwareworkbench.qwen import (AsyncSglangQwen3Provider, AsyncVllmQwen3Provider,
                                     OpenAICompatibleProvider, SglangQwen3Provider,
-                                    VllmQwen3Provider)
+                                    Qwen3Provider, VllmQwen3Provider)
 from softwareworkbench.rego import AsyncOpaHttpDecisionEngine, OpaHttpDecisionEngine
 from softwareworkbench.runtime import Decision, ExecutionState
 from softwareworkbench.controls import TokenBudget
@@ -79,6 +79,17 @@ def test_qwen_adapters_use_openai_compatible_contract():
     assert vllm.implement(decision) == {"answer": "ok"}
     assert vllm.last_usage.as_dict() == {"input_tokens": 3, "output_tokens": 2, "estimated": False}
     assert SglangQwen3Provider("http://sglang", transport=transport).implement(decision) == {"answer": "ok"}
+
+
+def test_qwen_adapter_accepts_reasoning_block_before_structured_json():
+    def transport(url, body):
+        return json.dumps({"choices": [{"message": {
+            "content": "<think>Check the facts.</think>\n```json\n{\"answer\":\"ok\"}\n```"
+        }}]}).encode()
+
+    result = Qwen3Provider("http://qwen", transport=transport).implement(
+        Decision("implement", {}, "facts"))
+    assert result == {"answer": "ok"}
 
 
 def test_generic_openai_compatible_provider_supports_other_models():
