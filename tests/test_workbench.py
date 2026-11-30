@@ -41,6 +41,13 @@ def test_workbench_has_langchain_composition_constructor():
     assert workbench.run("goal").completed
 
 
+def test_workbench_has_opa_composition_constructors():
+    http = SoftwareWorkbench.from_opa_http(Provider(), "http://opa")
+    cli = SoftwareWorkbench.from_opa_cli(Provider(), "policy.rego")
+    assert http.engine.__class__.__name__ == "OpaHttpDecisionEngine"
+    assert cli.engine.__class__.__name__ == "OpaCliDecisionEngine"
+
+
 def test_workbench_binds_tool_decisions_to_registered_tools():
     class Engine:
         def decide(self, state):

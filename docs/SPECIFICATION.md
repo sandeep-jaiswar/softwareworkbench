@@ -228,6 +228,8 @@ The configuration factory SHALL preserve declared fallback providers, result
 verification, and ODRL tool policies.
 The composition API SHALL provide first-class LangChain and LangGraph decision
 constructors without making either dependency mandatory for the core runtime.
+The composition API SHALL provide first-class OPA HTTP and OPA CLI decision
+constructors.
 The asynchronous facade SHALL promote those constructors to `ainvoke` adapters
 when the supplied runnable or graph provides an asynchronous boundary.
 TOML configuration SHALL support ODRL policies under `odrl.policies`.

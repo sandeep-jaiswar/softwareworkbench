@@ -79,6 +79,20 @@ class SoftwareWorkbench:
         from .adapters import LangGraphDecisionEngine
         return cls(provider, engine=LangGraphDecisionEngine(graph), **kwargs)
 
+    @classmethod
+    def from_opa_http(cls, provider: ImplementationProvider, endpoint: str,
+                      policy_path: str = "softwareworkbench/decision", **kwargs: Any) -> "SoftwareWorkbench":
+        """Compose a workbench with an OPA HTTP decision authority."""
+        return cls(provider, engine=OpaHttpDecisionEngine(endpoint, policy_path), **kwargs)
+
+    @classmethod
+    def from_opa_cli(cls, provider: ImplementationProvider, policy_file: str,
+                     query: str = "data.softwareworkbench.decision.decision", **kwargs: Any) -> "SoftwareWorkbench":
+        """Compose a workbench with an OPA CLI decision authority."""
+        engine_options = {key: kwargs.pop(key) for key in ("binary", "runner", "expected_digest")
+                          if key in kwargs}
+        return cls(provider, engine=OpaCliDecisionEngine(policy_file, query, **engine_options), **kwargs)
+
     def _register_semantic_tools(self) -> None:
         """Expose the built-in semantic operations through the normal tool boundary."""
         schemas = {
