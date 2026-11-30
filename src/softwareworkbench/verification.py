@@ -41,5 +41,7 @@ class VerifiedProvider:
         self.verifier = verifier
 
     def implement(self, decision: Decision) -> dict[str, Any]:
-        return self.verifier.verify(self.provider.implement(decision))
+        result = self.provider.implement(decision)
+        self.last_usage = getattr(self.provider, "last_usage", None)
+        return self.verifier.verify(result)
 

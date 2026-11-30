@@ -22,6 +22,7 @@ class RunnableProvider:
 
     def implement(self, decision: Decision) -> dict[str, Any]:
         output = self.runnable.invoke({"action": decision.action, "arguments": decision.arguments})
+        self.last_usage = getattr(self.runnable, "last_usage", None)
         if isinstance(output, dict):
             return output
         return {self.output_key: output}
