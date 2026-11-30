@@ -17,6 +17,8 @@ CAPABILITIES = {
     "prov-o": "softwareworkbench.semantic",
     "opa-rego": "softwareworkbench.rego",
     "qwen3": "softwareworkbench.qwen",
+    "openai": "softwareworkbench.openai",
+    "anthropic": "softwareworkbench.anthropic",
     "mcp": "softwareworkbench.mcp",
     "cloud-events": "softwareworkbench.cloudevents",
 }

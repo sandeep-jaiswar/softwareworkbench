@@ -204,7 +204,8 @@ Capability discovery reports which optional engines are available.
 
 ## Deferred interfaces
 
-The distributed broker, OpenAI adapter, Anthropic adapter, and signed deployment
-of a verified Rego bundle are separate increments. Learning proposals are stored
-and approved explicitly. They must implement this contract.
+The distributed broker and signed deployment of a verified Rego bundle are separate
+increments. OpenAI and Anthropic adapters are available for implementation effects.
+Learning proposals are stored and approved explicitly. They must implement this
+contract.
 
