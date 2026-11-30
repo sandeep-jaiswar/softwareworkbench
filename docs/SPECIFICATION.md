@@ -236,6 +236,8 @@ Asynchronous registered-tool calls SHALL offload synchronous handlers from the
 event loop and SHALL preserve called/succeeded/failed event ordering.
 Asynchronous ODRL authorization SHALL offload synchronous policy engines from the
 event loop.
+Validated Pydantic tool outputs SHALL serialize through their model dump before
+canonicalization and event publication.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.
 The run manifest includes an input fingerprint so different inputs cannot share a run identity.
 Replay and inspection select the latest run by default or an explicit run ID.

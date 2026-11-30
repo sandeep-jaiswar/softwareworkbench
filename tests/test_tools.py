@@ -61,6 +61,23 @@ def test_tool_registry_supports_pydantic_compatible_models():
     assert not tools.call_tool("search", {"query": 3}).ok
 
 
+def test_tool_registry_serializes_validated_model_output():
+    class Output:
+        @classmethod
+        def model_validate(cls, value):
+            return value if isinstance(value, cls) else cls()
+
+        def model_dump(self, mode="python"):
+            return {"answer": "ok"}
+
+    tools = ToolRegistry(ToolPolicy(["model"]))
+    tools.register(ToolSpec("model", "Model", {
+        "type": "object", "properties": {}, "required": []
+    }, lambda _: Output(), output_model=Output))
+    result = tools.call_tool("model", {})
+    assert result.ok and result.output == {"answer": "ok"}
+
+
 def test_tool_discovery_uses_pydantic_schema_when_available():
     class Input:
         @classmethod

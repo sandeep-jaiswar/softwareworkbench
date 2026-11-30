@@ -121,6 +121,7 @@ class ToolRegistry:
             self._validate(spec.input_schema, arguments, spec.input_model)
             output = spec.handler(arguments)
             self._validate_model(spec.output_model, output)
+            output = self._normalize_output(spec.output_model, output)
             canonical(output)
             result = ToolResult(name, True, output=output)
             self._emit("tool.succeeded", result.as_dict())
@@ -147,6 +148,7 @@ class ToolRegistry:
             if inspect.isawaitable(output):
                 output = await output
             self._validate_model(spec.output_model, output)
+            output = self._normalize_output(spec.output_model, output)
             canonical(output)
             result = ToolResult(name, True, output=output)
             await self._emit_async("tool.succeeded", result.as_dict())
@@ -182,4 +184,16 @@ class ToolRegistry:
         if validator is None:
             raise TypeError("tool model must provide Pydantic model_validate or parse_obj")
         validator(value)
+
+    @staticmethod
+    def _normalize_output(model: Any | None, value: Any) -> Any:
+        if model is None:
+            return value
+        dumper = getattr(value, "model_dump", None) or getattr(value, "dict", None)
+        if callable(dumper):
+            try:
+                return dumper(mode="json")
+            except TypeError:
+                return dumper()
+        return value
 
