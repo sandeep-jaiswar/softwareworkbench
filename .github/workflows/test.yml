@@ -1,0 +1,27 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install test and build dependencies
+        run: python -m pip install --upgrade pip setuptools wheel pytest build
+      - name: Install package
+        run: python -m pip install --no-deps .
+      - name: Compile source
+        run: python -m compileall -q src
+      - name: Run tests
+        run: python -W error::RuntimeWarning -m pytest -q
+      - name: Build wheel
+        run: python -m build --wheel --no-isolation
