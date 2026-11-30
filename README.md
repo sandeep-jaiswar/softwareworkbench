@@ -48,5 +48,7 @@ softwareworkbench specify "Build an invoice workflow."
 
 Runtime controls can be loaded from [`examples/softwareworkbench.toml`](examples/softwareworkbench.toml)
 with `WorkbenchConfig.from_toml()` and `SoftwareWorkbench.from_config()`.
+
+Repository CI runs the full test suite on Python 3.11, 3.12, and 3.13.
 See [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) for the ASD-STE100-style contract.
 
