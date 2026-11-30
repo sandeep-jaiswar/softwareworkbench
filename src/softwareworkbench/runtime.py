@@ -169,7 +169,10 @@ class AgentRuntime:
                 self._emit(Event("run.completed", {"completed": False, "attempts": state.attempts,
                                                      "reason": "decision-rejected"}))
                 raise
-            self._emit(Event("decision.made", {"decision": decision.__dict__}))
+            self._emit(Event("decision.made", {
+                "decision": decision.__dict__,
+                "state": {"goal": state.goal, "facts": state.facts, "attempts": state.attempts},
+            }))
             if decision.action == "finish":
                 state.completed = True
                 break

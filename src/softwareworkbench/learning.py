@@ -53,12 +53,18 @@ class LearningDataset:
         for event in events:
             run_id = str(event.payload.get("run_id", ""))
             if event.kind == "decision.made":
-                pending.setdefault(run_id, deque()).append(event.payload["decision"])
+                pending.setdefault(run_id, deque()).append({
+                    "decision": event.payload["decision"],
+                    "state": event.payload.get("state"),
+                })
             elif run_id in pending and pending[run_id] and event.kind in {"effect.succeeded", "effect.failed"}:
-                example = {"decision": pending[run_id].popleft(), "outcome": event.kind,
+                selected = pending[run_id].popleft()
+                example = {"decision": selected["decision"], "outcome": event.kind,
                                  "result": event.payload.get("result"),
                                  "error": event.payload.get("error"),
                                  "provider": event.payload.get("provider")}
+                if selected["state"] is not None:
+                    example["state"] = selected["state"]
                 if run_id:
                     example["run_id"] = run_id
                 examples.append(example)

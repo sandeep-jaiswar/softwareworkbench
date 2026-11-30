@@ -86,3 +86,14 @@ def test_learning_dataset_preserves_provider_identity():
         Event("effect.failed", {"run_id": "run", "provider": "Primary", "error": "RuntimeError"}),
     ))
     assert dataset.examples[0]["provider"] == "Primary"
+
+
+def test_learning_dataset_preserves_decision_state():
+    dataset = LearningDataset.from_events((
+        Event("decision.made", {
+            "run_id": "run", "decision": {"action": "implement"},
+            "state": {"goal": "goal", "facts": {"role": "admin"}, "attempts": 0},
+        }),
+        Event("effect.succeeded", {"run_id": "run", "result": {"answer": "ok"}}),
+    ))
+    assert dataset.examples[0]["state"]["facts"] == {"role": "admin"}
