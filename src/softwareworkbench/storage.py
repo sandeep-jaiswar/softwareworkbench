@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import threading
 
@@ -16,25 +17,34 @@ class JsonlEventLog(EventLog):
     it is returned. Production brokers can implement the same EventLog contract.
     """
 
+    _path_locks: dict[str, threading.Lock] = {}
+    _path_locks_guard = threading.Lock()
+
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._events: list[Event] = []
-        self._lock = threading.Lock()
+        path_key = str(self.path.resolve())
+        with self._path_locks_guard:
+            self._lock = self._path_locks.setdefault(path_key, threading.Lock())
         if self.path.exists():
             self._events = self._read()
+        self._known_size = self.path.stat().st_size if self.path.exists() else 0
 
     def append(self, event: Event) -> Event:
         with self._lock:
+            current_size = self.path.stat().st_size if self.path.exists() else 0
+            if current_size != self._known_size:
+                self._events = self._read()
             sealed = event.seal(len(self._events) + 1)
             record = {"kind": sealed.kind, "payload": sealed.payload,
                       "sequence": sealed.sequence, "event_id": sealed.event_id}
             with self.path.open("a", encoding="utf-8") as stream:
                 stream.write(canonical(record) + "\n")
                 stream.flush()
-                import os
                 os.fsync(stream.fileno())
             self._events.append(sealed)
+            self._known_size = self.path.stat().st_size
             return sealed
 
     def _read(self) -> list[Event]:
