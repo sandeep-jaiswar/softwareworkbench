@@ -89,6 +89,9 @@ class SoftwareWorkbench:
     @staticmethod
     def _semantic_tool_output(result: Any) -> Any:
         """Keep registered-tool results canonical without changing direct APIs."""
+        if hasattr(result, "prov_o") and hasattr(result, "activity"):
+            return {"activity": result.activity, "entity": result.entity,
+                    "generated_by": result.generated_by, "prov_o": result.prov_o()}
         if hasattr(result, "model_dump"):
             return result.model_dump(mode="json")
         if hasattr(result, "__dataclass_fields__"):
@@ -372,8 +375,11 @@ class SoftwareWorkbench:
         self._record_tool_event(Event("tool.called", {"name": name, "semantic": True}))
         try:
             result = self.semantic.call(name, arguments)
+            details = {"name": name, "semantic": True, "result_type": type(result).__name__}
+            if name == "prov-o.provenance":
+                details["provenance"] = self._semantic_tool_output(result)
             self._record_tool_event(Event("tool.succeeded", {
-                "name": name, "semantic": True, "result_type": type(result).__name__,
+                **details,
             }))
             return result
         except Exception as exc:
@@ -392,9 +398,10 @@ class SoftwareWorkbench:
         await emit(Event("tool.called", {"name": name, "semantic": True}))
         try:
             result = await asyncio.to_thread(self.semantic.call, name, arguments)
-            await emit(Event("tool.succeeded", {
-                "name": name, "semantic": True, "result_type": type(result).__name__,
-            }))
+            details = {"name": name, "semantic": True, "result_type": type(result).__name__}
+            if name == "prov-o.provenance":
+                details["provenance"] = self._semantic_tool_output(result)
+            await emit(Event("tool.succeeded", {**details}))
             return result
         except Exception as exc:
             await emit(Event("tool.failed", {

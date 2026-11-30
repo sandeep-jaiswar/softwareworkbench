@@ -156,6 +156,17 @@ def test_workbench_exposes_configured_semantic_toolchain():
     assert [event.kind for event in workbench.log.all()[-2:]] == ["tool.called", "tool.succeeded"]
 
 
+def test_provenance_tool_commits_prov_o_record():
+    workbench = SoftwareWorkbench(Provider())
+    result = workbench.call_semantic_tool("prov-o.provenance", {
+        "activity": "invoice.run", "payload": {"invoice": 1},
+    })
+    assert result.prov_o()
+    event = workbench.log.all()[-1]
+    assert event.payload["provenance"]["activity"] == "invoice.run"
+    assert event.payload["provenance"]["prov_o"]
+
+
 def test_semantic_tool_failures_are_committed():
     workbench = SoftwareWorkbench(Provider())
     try:
