@@ -389,6 +389,12 @@ class SoftwareWorkbench:
     def learning_dataset(self) -> LearningDataset:
         return LearningDataset.from_events(self.log.all())
 
+    def export_learning_dataset(self, path: str) -> LearningDataset:
+        """Persist the current committed history as a versioned offline dataset."""
+        dataset = self.learning_dataset()
+        dataset.write(path)
+        return dataset
+
     def _build_learning_proposal(self, optimizer: Any, program: Any, evaluator: Any,
                                  evidence: tuple[Any, ...]) -> Any:
         dataset = self.learning_dataset()

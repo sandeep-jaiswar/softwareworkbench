@@ -1,3 +1,5 @@
+import pytest
+
 from softwareworkbench.learning import DspyOfflineLearner, LearningDataset
 from softwareworkbench.runtime import Event
 
@@ -24,6 +26,21 @@ def test_learning_dataset_dependency_free_examples_are_plain_mappings():
     examples = dataset.as_dspy_examples()
     assert isinstance(examples[0], dict)
     assert examples[0]["outcome"] == "effect.succeeded"
+
+
+def test_learning_dataset_record_round_trips_and_rejects_tampering(tmp_path):
+    dataset = LearningDataset.from_events((
+        Event("decision.made", {"decision": {"action": "inspect"}}),
+        Event("effect.succeeded", {"result": {"facts": "seen"}}),
+    ))
+    path = tmp_path / "dataset.jsonl"
+    dataset.write(path)
+    import json
+    record = json.loads(path.read_text(encoding="utf-8"))
+    assert LearningDataset.from_record(record).version == dataset.version
+    record["examples"][0]["outcome"] = "effect.failed"
+    with pytest.raises(ValueError, match="integrity"):
+        LearningDataset.from_record(record)
 
 
 def test_learning_dataset_can_build_native_dspy_examples_without_required_dependency(monkeypatch):

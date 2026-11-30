@@ -60,6 +60,8 @@ priority-ordered context under the configured input-token budget.
 Pass `odrl_policies={...}` to bind ODRL authorization to registered tools.
 Use `propose_learning_async()` and `approve_learning_async()` when learning
 operations run inside an event loop.
+Use `export_learning_dataset(path)` to write a durable, integrity-checked
+versioned dataset for offline DSPy optimization.
 The configuration factory accepts the same fallback, verification, and ODRL
 controls as direct construction.
 TOML deployments can declare policies under `[odrl.policies.<tool>]` and use

@@ -318,6 +318,14 @@ def test_workbench_proposes_learning_from_committed_history(tmp_path):
     assert any(event.kind == "learning.approved" for event in workbench.log.all())
 
 
+def test_workbench_exports_versioned_learning_dataset(tmp_path):
+    workbench = SoftwareWorkbench(Provider())
+    workbench.run("goal")
+    dataset = workbench.export_learning_dataset(str(tmp_path / "dataset.jsonl"))
+    assert dataset.version.startswith("dataset-v1-")
+    assert (tmp_path / "dataset.jsonl").exists()
+
+
 def test_workbench_can_replay_and_inspect_an_explicit_run():
     workbench = SoftwareWorkbench(Provider())
     first = workbench.run("first")

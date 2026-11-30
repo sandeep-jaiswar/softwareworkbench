@@ -93,6 +93,34 @@ class LearningDataset:
             native_examples.append(with_inputs(*input_fields) if callable(with_inputs) else item)
         return native_examples
 
+    def record(self) -> dict[str, Any]:
+        return {"version": self.version, "source_event_ids": list(self.source_event_ids),
+                "examples": [dict(example) for example in self.examples]}
+
+    @classmethod
+    def from_record(cls, record: dict[str, Any]) -> "LearningDataset":
+        try:
+            source_event_ids = tuple(str(item) for item in record["source_event_ids"])
+            examples = tuple(dict(item) for item in record["examples"])
+            version = str(record["version"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("invalid learning dataset record") from exc
+        expected = "dataset-v1-" + sha256(canonical({
+            "source_event_ids": list(source_event_ids), "examples": list(examples),
+        }).encode()).hexdigest()
+        if version != expected:
+            raise ValueError("learning dataset integrity check failed")
+        return cls(examples, version=version, source_event_ids=source_event_ids)
+
+    def write(self, path: str | Path) -> None:
+        """Write one canonical, durable JSON record for offline training."""
+        destination = Path(path)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with destination.open("w", encoding="utf-8") as stream:
+            stream.write(canonical(self.record()) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+
 
 @dataclass(frozen=True)
 class LearningProposal:
