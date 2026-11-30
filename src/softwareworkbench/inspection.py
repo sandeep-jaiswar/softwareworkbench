@@ -9,12 +9,20 @@ from .runtime import Event
 
 
 @dataclass(frozen=True)
+class DecisionTrace:
+    action: str
+    rationale: str
+    policy_version: str
+
+
+@dataclass(frozen=True)
 class RunReport:
     goal: str
     run_id: str
     model: str
     policy_version: str
     decisions: tuple[str, ...]
+    decision_traces: tuple[DecisionTrace, ...]
     repairs: tuple[str, ...]
     effects_succeeded: int
     effects_failed: int
@@ -36,6 +44,7 @@ class RunInspector:
         source = tuple(event for event in source if event.payload.get("run_id") == run_id)
         started = None
         decisions: list[str] = []
+        traces: list[DecisionTrace] = []
         repairs: list[str] = []
         succeeded = failed = 0
         completed = False
@@ -46,7 +55,9 @@ class RunInspector:
             if event.kind == "run.started":
                 started = event.payload
             elif event.kind == "decision.made":
-                decisions.append(event.payload["decision"]["action"])
+                decision = event.payload["decision"]
+                decisions.append(decision["action"])
+                traces.append(DecisionTrace(decision["action"], decision["rationale"], decision["policy_version"]))
             elif event.kind == "run.repair_requested":
                 repairs.append(event.payload.get("action", "retry"))
             elif event.kind == "effect.succeeded":
@@ -64,6 +75,6 @@ class RunInspector:
             raise ValueError("event stream does not contain run.started")
         manifest = started.get("manifest", {})
         return RunReport(started["goal"], started["run_id"], manifest.get("model", ""),
-                         manifest.get("policy_version", ""), tuple(decisions), tuple(repairs),
+                         manifest.get("policy_version", ""), tuple(decisions), tuple(traces), tuple(repairs),
                          succeeded, failed, completed, attempts, input_tokens, output_tokens, usage_estimated)
 

@@ -73,6 +73,7 @@ The runtime must support replay.
 48. The framework SHALL provide a dependency-free CLI for capability checks and prompt normalization.
 49. Successful effects SHALL record input and output token usage when available.
 50. Run reports SHALL aggregate recorded input and output token usage.
+51. Run reports SHALL expose decision rationale and policy version for every decision.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
@@ -125,6 +126,7 @@ In-memory and JSONL event logs serialize concurrent appends.
 `BudgetedProvider` enforces approximate deterministic token limits around providers.
 `UsageTrackingProvider` records deterministic estimated usage in effect events.
 `RunReport` aggregates token usage for operator inspection.
+Decision traces preserve rationale and policy version for each action.
 Package extras install LangChain, LangGraph, semantic engines, and DSPy.
 Capability discovery reports which optional engines are available.
 `WorkbenchConfig` loads model, policy, tools, and token budgets from TOML.
