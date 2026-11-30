@@ -54,3 +54,11 @@ def test_openai_adapter_enforces_reported_output_usage():
     provider = OpenAIProvider("test-key", budget=TokenBudget(100, 2), transport=transport)
     with pytest.raises(TokenBudgetExceeded, match="provider-reported"):
         provider.implement(Decision("implement", {}, "facts"))
+
+
+def test_async_openai_adapter_supports_async_transport():
+    async def transport(url, body, headers):
+        return json.dumps({"choices": [{"message": {"content": '{"answer":"ok"}'}}]}).encode()
+
+    provider = AsyncOpenAIProvider("test-key", base_url="http://openai", transport=transport)
+    assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}

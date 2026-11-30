@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 import asyncio
+import inspect
 import json
 import urllib.request
 
@@ -30,6 +31,11 @@ class AnthropicProvider:
             return response.read()
 
     def implement(self, decision: Decision) -> dict[str, Any]:
+        url, body, headers = self._request_parts(decision)
+        raw = self.transport(url, body, headers)
+        return self._decode(raw)
+
+    def _request_parts(self, decision: Decision) -> tuple[str, bytes, dict[str, str]]:
         request_text = json.dumps({"action": decision.action, "arguments": decision.arguments}, sort_keys=True)
         if estimate_tokens("Return one JSON object only. Do not add markdown." + request_text) > self.budget.input_tokens:
             raise TokenBudgetExceeded("input token budget exceeded")
@@ -39,7 +45,9 @@ class AnthropicProvider:
                                                                 "arguments": decision.arguments}, sort_keys=True)}]}
         headers = {"content-type": "application/json", "x-api-key": self.api_key,
                    "anthropic-version": "2023-06-01"}
-        raw = self.transport(f"{self.base_url}/v1/messages", json.dumps(body, sort_keys=True).encode(), headers)
+        return f"{self.base_url}/v1/messages", json.dumps(body, sort_keys=True).encode(), headers
+
+    def _decode(self, raw: bytes) -> dict[str, Any]:
         response = json.loads(raw)
         self.last_usage = usage_from_response(response)
         if self.last_usage is not None and (self.last_usage.input_tokens > self.budget.input_tokens or
@@ -62,8 +70,17 @@ class AsyncAnthropicProvider:
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self.provider = AnthropicProvider(*args, **kwargs)
+        self.transport = kwargs.get("transport")
 
     async def implement(self, decision: Decision) -> dict[str, Any]:
+        if self.transport is not None and inspect.iscoroutinefunction(self.transport):
+            url, body, headers = self.provider._request_parts(decision)
+            raw = self.transport(url, body, headers)
+            if inspect.isawaitable(raw):
+                raw = await raw
+            result = self.provider._decode(raw)
+            self.last_usage = getattr(self.provider, "last_usage", None)
+            return result
         result = await asyncio.to_thread(self.provider.implement, decision)
         self.last_usage = getattr(self.provider, "last_usage", None)
         return result

@@ -45,3 +45,11 @@ def test_anthropic_adapter_enforces_input_budget_before_transport():
     with pytest.raises(TokenBudgetExceeded, match="input"):
         provider.implement(Decision("implement", {"context": "x" * 100}, "facts"))
     assert not called
+
+
+def test_async_anthropic_adapter_supports_async_transport():
+    async def transport(url, body, headers):
+        return json.dumps({"content": [{"type": "text", "text": '{"answer":"ok"}'}]}).encode()
+
+    provider = AsyncAnthropicProvider("test-key", base_url="http://anthropic", transport=transport)
+    assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}
