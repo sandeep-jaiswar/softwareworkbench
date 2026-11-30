@@ -22,6 +22,22 @@ def test_toml_config_loads_runtime_controls(tmp_path):
     assert config.token_budget.output_tokens == 50
 
 
+def test_toml_config_rejects_ambiguous_runtime_types(tmp_path):
+    path = tmp_path / "invalid.toml"
+    path.write_text('[runtime]\nenforce_policy_version = "false"\n', encoding="utf-8")
+    import pytest
+    with pytest.raises(ValueError, match="boolean"):
+        WorkbenchConfig.from_toml(path)
+
+
+def test_toml_config_rejects_non_string_tools(tmp_path):
+    path = tmp_path / "invalid.toml"
+    path.write_text('[runtime]\ntools = "echo"\n', encoding="utf-8")
+    import pytest
+    with pytest.raises(ValueError, match="runtime.tools"):
+        WorkbenchConfig.from_toml(path)
+
+
 def test_configured_workbench_emits_configured_manifest():
     config = WorkbenchConfig(model="model", policy_version="rego-v2", input_tokens=10, output_tokens=5, tools=("echo",))
     workbench = SoftwareWorkbench.from_config(Provider(), config, log=EventLog())
