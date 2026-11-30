@@ -12,6 +12,7 @@ from .events import (AsyncEventReplayDispatcher, AsyncInMemoryEventBus,
                      ExecutionReplayer, EventReplayDispatcher)
 from .mcp import McpServer
 from .runtime import AgentRuntime, DecisionEngine, Event, EventLog, ImplementationProvider
+from .storage import JsonlEventLog
 from .tools import ToolRegistry, ToolSpec
 from .inspection import RunInspector
 from .learning import DspyOfflineLearner, LearningDataset
@@ -64,7 +65,10 @@ class SoftwareWorkbench:
     def from_config(cls, provider: ImplementationProvider, config: WorkbenchConfig,
                     *, engine: DecisionEngine | None = None, log: EventLog | None = None,
                     semantic: SemanticToolchain | None = None) -> "SoftwareWorkbench":
-        return cls(provider, engine=engine, log=log, model_name=config.model,
+        configured_log = log
+        if configured_log is None and config.event_log is not None:
+            configured_log = JsonlEventLog(config.event_log)
+        return cls(provider, engine=engine, log=configured_log, model_name=config.model,
                    policy_version=config.policy_version, token_budget=config.token_budget,
                    allowed_tools=config.tools, semantic=semantic,
                    enforce_policy_version=config.enforce_policy_version)

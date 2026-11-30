@@ -206,6 +206,7 @@ SoftwareWorkbench exposes the async runtime through `run_async`.
 Package extras install LangChain, LangGraph, semantic engines, and DSPy.
 Capability discovery reports which optional engines are available.
 `WorkbenchConfig` loads model, policy, tools, and token budgets from TOML.
+`WorkbenchConfig` can select a durable JSONL event log with the `event_log` setting.
 
 ## Deferred interfaces
 
