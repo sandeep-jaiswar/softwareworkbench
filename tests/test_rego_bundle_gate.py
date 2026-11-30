@@ -25,3 +25,14 @@ def test_opa_cli_verifies_policy_bundle_before_evaluation(tmp_path):
         assert "integrity" in str(error)
     else:
         raise AssertionError("changed Rego bundle was accepted")
+
+
+def test_rego_bundle_directory_digest_is_order_independent_and_detects_changes(tmp_path):
+    bundle = tmp_path / "bundle"
+    (bundle / "nested").mkdir(parents=True)
+    (bundle / "z.rego").write_text("package z\n", encoding="utf-8")
+    (bundle / "nested" / "a.json").write_text('{"version":1}\n', encoding="utf-8")
+    digest = RegoBundle(bundle).digest()
+    assert digest == RegoBundle(bundle).digest()
+    (bundle / "nested" / "a.json").write_text('{"version":2}\n', encoding="utf-8")
+    assert RegoBundle(bundle).digest() != digest

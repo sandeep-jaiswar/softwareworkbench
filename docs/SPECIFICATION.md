@@ -82,6 +82,8 @@ The runtime must support replay.
     for vague terms, overlong purposes, and multiple actions. It SHALL NOT silently
     change the user request.
 55. OPA CLI evaluation SHALL support verification of the expected Rego bundle digest.
+The digest SHALL support a single policy file and a directory with stable relative
+path and content ordering.
 56. Event delivery SHALL support asynchronous consumers without changing event identity.
 57. The framework SHALL provide an asynchronous runtime with the same event and replay contracts.
 58. The composition API SHALL expose asynchronous execution.
