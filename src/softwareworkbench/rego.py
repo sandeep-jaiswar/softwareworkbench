@@ -31,14 +31,20 @@ def decision_from_result(result: dict[str, Any]) -> Decision:
 class RegoFixtureEngine:
     """Deterministic local substitute for OPA in unit tests."""
 
+    def __init__(self, policy_version: str | None = "rego-fixture-v1") -> None:
+        policy_version = policy_version or "rego-fixture-v1"
+        if not policy_version.strip():
+            raise ValueError("policy version must not be empty")
+        self.policy_version = policy_version
+
     def decide(self, state: ExecutionState) -> Decision:
         if state.completed:
-            return Decision("finish", {}, "The goal is already complete.", "rego-fixture-v1")
+            return Decision("finish", {}, "The goal is already complete.", self.policy_version)
         if state.attempts >= 3:
-            return Decision("repair", {"reason": "attempt-limit"}, "The retry limit is reached.", "rego-fixture-v1")
+            return Decision("repair", {"reason": "attempt-limit"}, "The retry limit is reached.", self.policy_version)
         if not state.facts:
-            return Decision("inspect", {"goal": state.goal}, "Facts are required.", "rego-fixture-v1")
-        return Decision("implement", {"facts": state.facts}, "Facts are available.", "rego-fixture-v1")
+            return Decision("inspect", {"goal": state.goal}, "Facts are required.", self.policy_version)
+        return Decision("implement", {"facts": state.facts}, "Facts are available.", self.policy_version)
 
 
 class OpaHttpDecisionEngine:

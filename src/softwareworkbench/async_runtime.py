@@ -24,7 +24,7 @@ class AsyncAgentRuntime:
                  tools: tuple[str, ...] = ()) -> None:
         if engine is None:
             from .rego import RegoFixtureEngine
-            engine = RegoFixtureEngine()
+            engine = RegoFixtureEngine(policy_version if enforce_policy_version else None)
         self.provider = provider
         self.engine = engine
         self.log = log or EventLog()

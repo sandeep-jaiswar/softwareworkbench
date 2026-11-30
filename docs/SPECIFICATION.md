@@ -92,6 +92,8 @@ The runtime must support replay.
 66. Asynchronous execution SHALL include the same authorized tools and usage records as synchronous execution.
 67. Offline learning datasets SHALL expose a stable version derived from source events and examples.
 68. Learning proposals SHALL record the dataset version used by the DSPy optimizer.
+69. The built-in Rego fixture SHALL use the runtime policy version when strict gating is enabled.
+70. Offline learning SHALL correlate decisions and outcomes by run identity.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

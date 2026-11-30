@@ -107,7 +107,7 @@ class AgentRuntime:
             raise ValueError("provide decide or engine, not both")
         if engine is None:
             from .rego import RegoFixtureEngine
-            engine = RegoFixtureEngine()
+            engine = RegoFixtureEngine(policy_version if enforce_policy_version else None)
         self._decide = decide or engine.decide
         if healer is None:
             from .healing import SelfHealer

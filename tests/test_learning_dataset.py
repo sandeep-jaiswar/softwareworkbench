@@ -39,3 +39,16 @@ def test_dspy_proposal_records_dataset_version():
     proposal = DspyOfflineLearner(Optimizer(), evaluator=lambda _: 1.0).propose(
         "program", dataset, source_policy="rego-v1")
     assert proposal.dataset_version == dataset.version
+
+
+def test_learning_dataset_does_not_cross_pair_concurrent_runs():
+    events = (
+        Event("decision.made", {"run_id": "a", "decision": {"action": "inspect"}}),
+        Event("decision.made", {"run_id": "b", "decision": {"action": "implement"}}),
+        Event("effect.succeeded", {"run_id": "a", "result": {"a": 1}}),
+        Event("effect.failed", {"run_id": "b", "error": "TimeoutError"}),
+    )
+    dataset = LearningDataset.from_events(events)
+    assert [(item["run_id"], item["decision"]["action"]) for item in dataset.examples] == [
+        ("a", "inspect"), ("b", "implement")
+    ]

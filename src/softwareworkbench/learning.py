@@ -25,16 +25,19 @@ class LearningDataset:
     def from_events(cls, events: list[Event] | tuple[Event, ...]) -> "LearningDataset":
         examples: list[dict[str, Any]] = []
         source_event_ids: list[str] = []
-        pending: dict[str, Any] | None = None
+        pending: dict[str, dict[str, Any]] = {}
         for event in events:
+            run_id = str(event.payload.get("run_id", ""))
             if event.kind == "decision.made":
-                pending = event.payload["decision"]
-            elif pending is not None and event.kind in {"effect.succeeded", "effect.failed"}:
-                examples.append({"decision": pending, "outcome": event.kind,
+                pending[run_id] = event.payload["decision"]
+            elif run_id in pending and event.kind in {"effect.succeeded", "effect.failed"}:
+                example = {"decision": pending.pop(run_id), "outcome": event.kind,
                                  "result": event.payload.get("result"),
-                                 "error": event.payload.get("error")})
+                                 "error": event.payload.get("error")}
+                if run_id:
+                    example["run_id"] = run_id
+                examples.append(example)
                 source_event_ids.append(event.event_id or sha256(canonical(event.payload).encode()).hexdigest())
-                pending = None
         version = "dataset-v1-" + sha256(canonical({
             "source_event_ids": source_event_ids, "examples": examples,
         }).encode()).hexdigest()
