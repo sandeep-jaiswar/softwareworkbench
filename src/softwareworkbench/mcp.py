@@ -95,6 +95,7 @@ class McpServer:
         arguments = params.get("arguments", {})
         if not isinstance(name, str) or not isinstance(arguments, dict):
             raise TypeError("tools/call requires a name and object arguments")
+        self.registry.validate_arguments(name, arguments)
         result = self.registry.call_tool(name, arguments)
         if result.ok:
             return {"content": [{"type": "text", "text": canonical(result.output)}],
@@ -108,6 +109,7 @@ class McpServer:
         arguments = params.get("arguments", {})
         if not isinstance(name, str) or not isinstance(arguments, dict):
             raise TypeError("tools/call requires a name and object arguments")
+        self.registry.validate_arguments(name, arguments)
         result = await self.registry.call_tool_async(name, arguments)
         if result.ok:
             return {"content": [{"type": "text", "text": canonical(result.output)}],

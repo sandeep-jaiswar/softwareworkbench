@@ -137,6 +137,14 @@ class ToolRegistry:
         if not allowed:
             raise PermissionError(f"ODRL policy denied tool: {name}")
 
+    def validate_arguments(self, name: str, arguments: dict[str, Any]) -> None:
+        """Validate a tool call without authorization or handler execution."""
+        try:
+            spec = self._tools[name]
+        except KeyError as exc:
+            raise ValueError(f"unknown tool: {name}") from exc
+        self._validate(spec.input_schema, arguments, spec.input_model)
+
     def call_tool(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         self._emit("tool.called", {"name": name, "arguments": self._event_value(arguments)})
         try:

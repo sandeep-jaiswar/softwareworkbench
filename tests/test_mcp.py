@@ -28,15 +28,30 @@ def test_mcp_tool_call_returns_structured_content():
 def test_mcp_errors_are_json_rpc_errors_and_tool_failures_are_results():
     mcp = server()
     assert mcp.handle({"jsonrpc": "2.0", "id": 4, "method": "unknown"})["error"]["code"] == -32601
-    result = mcp.handle({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
-                         "params": {"name": "echo", "arguments": {}}})["result"]
-    assert result["isError"] is True
+    response = mcp.handle({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                           "params": {"name": "echo", "arguments": {}}})
+    assert response["error"]["code"] == -32602
 
 
 def test_mcp_rejects_invalid_tool_call_params():
     response = server().handle({"jsonrpc": "2.0", "id": 6, "method": "tools/call",
                                 "params": {"name": "echo", "arguments": []}})
     assert response["error"]["code"] == -32602
+
+
+def test_mcp_rejects_schema_invalid_call_before_handler_execution():
+    called = []
+    registry = ToolRegistry(ToolPolicy(["echo"]))
+    registry.register(ToolSpec("echo", "Echo", {
+        "type": "object", "properties": {"value": {"type": "string"}},
+        "required": ["value"],
+    }, lambda args: called.append(args)))
+    response = McpServer(registry).handle({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "echo", "arguments": {"value": 3}},
+    })
+    assert response["error"]["code"] == -32602
+    assert called == []
 import asyncio
 
 
