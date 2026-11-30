@@ -127,6 +127,7 @@ The runtime must support replay.
 101. Async tool lifecycle events SHALL await asynchronous event sinks before the call returns.
 102. MCP SHALL provide an async JSON-RPC boundary for awaitable tool handlers.
 103. Runtime controls SHALL be loadable from TOML without hidden ambient state.
+104. Rejected decisions SHALL be committed with a rejection event and failed run outcome before the error is raised.
 
 ## Event names
 

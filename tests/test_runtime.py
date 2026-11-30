@@ -79,6 +79,9 @@ def test_invalid_decision_is_rejected_before_provider_call():
         assert "unsupported action" in str(error)
     else:
         raise AssertionError("invalid decision was accepted")
+    assert [event.kind for event in runtime.log.all()] == [
+        "run.started", "decision.rejected", "run.completed"
+    ]
 
 
 def test_decision_engine_failure_is_recorded_and_bounded():

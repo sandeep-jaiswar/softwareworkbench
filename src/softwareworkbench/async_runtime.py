@@ -66,8 +66,14 @@ class AsyncAgentRuntime:
                 if repair.name == "stop":
                     break
                 continue
-            decision = validate_decision(raw_decision,
-                                         expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
+            try:
+                decision = validate_decision(raw_decision,
+                                             expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
+            except Exception as exc:
+                await self._emit(Event("decision.rejected", {"error": type(exc).__name__}))
+                await self._emit(Event("run.completed", {"completed": False, "attempts": state.attempts,
+                                                          "reason": "decision-rejected"}))
+                raise
             await self._emit(Event("decision.made", {"decision": decision.__dict__}))
             if decision.action == "finish":
                 state.completed = True
