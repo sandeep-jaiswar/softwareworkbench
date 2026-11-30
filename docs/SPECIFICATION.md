@@ -131,6 +131,7 @@ The runtime must support replay.
 108. Capability discovery SHALL report built-in OPA/Rego, Qwen3, MCP, and CloudEvents boundaries.
 109. Qwen3 vLLM and SGLang adapters SHALL provide asynchronous OpenAI-compatible execution.
 110. OpenAI and Anthropic adapters SHALL provide non-blocking asynchronous execution.
+111. OPA HTTP and CLI decision adapters SHALL provide non-blocking asynchronous execution.
 103. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 104. Rejected decisions SHALL be committed with a rejection event and failed run outcome before the error is raised.
 105. Run inspection SHALL report decision rejections separately from decision-engine failures.

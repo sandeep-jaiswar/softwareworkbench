@@ -8,6 +8,7 @@ contract of the Rego document in ``policies/default.rego``.
 from __future__ import annotations
 
 from typing import Any, Callable
+import asyncio
 import json
 import urllib.request
 import subprocess
@@ -96,4 +97,24 @@ class OpaCliDecisionEngine:
             return decision_from_result(values)
         except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
             raise ValueError("OPA CLI response does not match the decision schema") from exc
+
+
+class AsyncOpaHttpDecisionEngine:
+    """Run the OPA HTTP adapter without blocking an async runtime."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self.engine = OpaHttpDecisionEngine(*args, **kwargs)
+
+    async def decide(self, state: ExecutionState) -> Decision:
+        return await asyncio.to_thread(self.engine.decide, state)
+
+
+class AsyncOpaCliDecisionEngine:
+    """Run OPA CLI evaluation off the event loop."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self.engine = OpaCliDecisionEngine(*args, **kwargs)
+
+    async def decide(self, state: ExecutionState) -> Decision:
+        return await asyncio.to_thread(self.engine.decide, state)
 
