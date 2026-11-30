@@ -14,6 +14,27 @@ from .runtime import canonical
 from .runtime import Event
 
 
+def _stable_candidate(value: Any) -> Any:
+    """Convert common optimizer outputs into a deterministic JSON-like value."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, dict):
+        return {str(key): _stable_candidate(item) for key, item in sorted(value.items(), key=lambda item: str(item[0]))}
+    if isinstance(value, (list, tuple)):
+        return [_stable_candidate(item) for item in value]
+    for method_name in ("model_dump", "to_dict", "dump_state"):
+        method = getattr(value, method_name, None)
+        if callable(method):
+            try:
+                return _stable_candidate(method())
+            except TypeError:
+                continue
+    if hasattr(value, "__dict__"):
+        return {str(key): _stable_candidate(item) for key, item in sorted(vars(value).items())
+                if not str(key).startswith("_")}
+    return {"type": f"{type(value).__module__}.{type(value).__qualname__}"}
+
+
 class LearningDataset:
     """Build stable offline examples from decision/effect event pairs."""
 
@@ -123,7 +144,7 @@ class DspyOfflineLearner:
         examples = trainset.as_dspy_examples() if isinstance(trainset, LearningDataset) else trainset
         candidate = self.optimizer.compile(program, trainset=examples)
         metric = float(self.evaluator(candidate))
-        candidate_policy = canonical({"program": repr(candidate), "metric": metric,
+        candidate_policy = canonical({"program": _stable_candidate(candidate), "metric": metric,
                                       "dataset_version": dataset_version})
         proposal_id = sha256(canonical({"source": source_policy, "candidate": candidate_policy}).encode()).hexdigest()
         evidence_ids = tuple(sha256(canonical(item).encode()).hexdigest() for item in evidence)

@@ -41,6 +41,21 @@ def test_dspy_proposal_records_dataset_version():
     assert proposal.dataset_version == dataset.version
 
 
+def test_dspy_proposal_fingerprint_does_not_use_object_address():
+    class Candidate:
+        def __init__(self, value):
+            self.value = value
+
+    class Optimizer:
+        def compile(self, program, trainset):
+            return Candidate(program)
+
+    learner = DspyOfflineLearner(Optimizer(), evaluator=lambda _: 1.0)
+    first = learner.propose("program", [], source_policy="rego-v1")
+    second = learner.propose("program", [], source_policy="rego-v1")
+    assert first.proposal_id == second.proposal_id
+
+
 def test_learning_dataset_does_not_cross_pair_concurrent_runs():
     events = (
         Event("decision.made", {"run_id": "a", "decision": {"action": "inspect"}}),
