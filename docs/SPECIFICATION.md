@@ -86,6 +86,7 @@ The runtime must support replay.
 60. Repository changes SHALL run the full test suite in continuous integration.
 61. Architecture documentation SHALL define component ownership and invariants.
 62. Event sealing SHALL redact secret-shaped fields before hashing and persistence.
+63. Tool execution SHALL optionally emit called, succeeded, and failed lifecycle events.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

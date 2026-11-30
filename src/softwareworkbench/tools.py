@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
 from .controls import ToolPolicy
-from .runtime import canonical
+from .runtime import Event, canonical
 
 
 @dataclass(frozen=True)
@@ -39,11 +39,17 @@ class ToolResult:
 
 class ToolRegistry:
     def __init__(self, policy: ToolPolicy | None = None, *, semantic: Any | None = None,
-                 odrl_policies: Mapping[str, Any] | None = None) -> None:
+                 odrl_policies: Mapping[str, Any] | None = None,
+                 event_sink: Callable[[Event], Any] | None = None) -> None:
         self.policy = policy or ToolPolicy()
         self.semantic = semantic
         self.odrl_policies = dict(odrl_policies or {})
+        self.event_sink = event_sink
         self._tools: dict[str, ToolSpec] = {}
+
+    def _emit(self, kind: str, payload: dict[str, Any]) -> None:
+        if self.event_sink is not None:
+            self.event_sink(Event(kind, payload))
 
     def register(self, spec: ToolSpec) -> None:
         if not spec.name or spec.name in self._tools:
@@ -54,6 +60,7 @@ class ToolRegistry:
         return [self._tools[name].public() for name in sorted(self._tools)]
 
     def call_tool(self, name: str, arguments: dict[str, Any]) -> ToolResult:
+        self._emit("tool.called", {"name": name, "arguments": arguments})
         try:
             self.policy.authorize(name)
             if name in self.odrl_policies:
@@ -64,9 +71,13 @@ class ToolRegistry:
             self._validate(spec.input_schema, arguments)
             output = spec.handler(arguments)
             canonical(output)
-            return ToolResult(name, True, output=output)
+            result = ToolResult(name, True, output=output)
+            self._emit("tool.succeeded", result.as_dict())
+            return result
         except Exception as exc:
-            return ToolResult(name, False, error=type(exc).__name__)
+            result = ToolResult(name, False, error=type(exc).__name__)
+            self._emit("tool.failed", result.as_dict())
+            return result
 
     @staticmethod
     def _validate(schema: Mapping[str, Any], arguments: dict[str, Any]) -> None:
