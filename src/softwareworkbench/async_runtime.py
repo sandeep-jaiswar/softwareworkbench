@@ -21,13 +21,15 @@ class AsyncAgentRuntime:
                  log: EventLog | None = None, bus: Any | None = None, policy_version: str = "rego-v1",
                  model_name: str | None = None, token_budget: TokenBudget | None = None,
                  healer: SelfHealer | None = None, enforce_policy_version: bool = False,
-                 tools: tuple[str, ...] = ()) -> None:
+                 tools: tuple[str, ...] = (), fallback_providers: tuple[Any, ...] = ()) -> None:
         if engine is not None and decide is not None:
             raise ValueError("provide decide or engine, not both")
         if engine is None:
             from .rego import RegoFixtureEngine
             engine = RegoFixtureEngine(policy_version if enforce_policy_version else None)
         self.provider = provider
+        self._providers = (provider, *fallback_providers)
+        self._provider_index = 0
         self.engine = engine
         self._decide = decide or engine.decide
         self.log = log or EventLog()
@@ -39,6 +41,13 @@ class AsyncAgentRuntime:
         self.enforce_policy_version = enforce_policy_version
         self.tools = tuple(sorted(set(tools)))
         self._run_id: str | None = None
+
+    def _switch_provider(self) -> bool:
+        if self._provider_index + 1 >= len(self._providers):
+            return False
+        self._provider_index += 1
+        self.provider = self._providers[self._provider_index]
+        return True
 
     async def _emit(self, event: Event) -> None:
         if self._run_id is not None and "run_id" not in event.payload:
@@ -66,6 +75,8 @@ class AsyncAgentRuntime:
                     "attempt": state.attempts, "reason": type(exc).__name__, "action": repair.name,
                 }))
                 self.healer.apply(repair, state.facts)
+                if repair.name == "switch_provider":
+                    self._switch_provider()
                 if repair.name == "stop":
                     break
                 continue
@@ -94,6 +105,8 @@ class AsyncAgentRuntime:
                     **decision.arguments, "attempt": state.attempts, "action": repair.name,
                 }))
                 self.healer.apply(repair, state.facts)
+                if repair.name == "switch_provider":
+                    self._switch_provider()
                 if repair.name == "stop":
                     break
                 continue
@@ -118,6 +131,8 @@ class AsyncAgentRuntime:
                 await self._emit(Event("run.repair_requested", {"attempt": state.attempts,
                                                                   "reason": type(exc).__name__, "action": repair.name}))
                 self.healer.apply(repair, state.facts)
+                if repair.name == "switch_provider":
+                    self._switch_provider()
                 if repair.name == "stop":
                     break
         await self._emit(Event("run.completed", {"completed": state.completed, "attempts": state.attempts}))

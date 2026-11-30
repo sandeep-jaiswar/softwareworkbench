@@ -28,7 +28,7 @@ class SoftwareWorkbench:
                  log: EventLog | None = None, model_name: str | None = None,
                  policy_version: str = "rego-v1", token_budget: TokenBudget | None = None,
                  allowed_tools: tuple[str, ...] = (), semantic: SemanticToolchain | None = None,
-                 enforce_policy_version: bool = False) -> None:
+                 enforce_policy_version: bool = False, fallback_providers: tuple[Any, ...] = ()) -> None:
         self.provider = provider
         self.engine = engine
         self.log = log or EventLog()
@@ -38,6 +38,7 @@ class SoftwareWorkbench:
         self.token_budget = token_budget
         self.allowed_tools = allowed_tools
         self.enforce_policy_version = enforce_policy_version
+        self.fallback_providers = tuple(fallback_providers)
         self.semantic = semantic or SemanticToolchain()
         self._run_context: ContextVar[str | None] = ContextVar(
             "softwareworkbench_run_id", default=None
@@ -83,7 +84,8 @@ class SoftwareWorkbench:
         runtime = AgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
                                model_name=self.model_name, policy_version=self.policy_version,
                                token_budget=self.token_budget, tools=self.allowed_tools,
-                               enforce_policy_version=self.enforce_policy_version)
+                               enforce_policy_version=self.enforce_policy_version,
+                               fallback_providers=self.fallback_providers)
         try:
             return runtime.run(goal, initial_facts=facts)
         finally:
@@ -108,7 +110,8 @@ class SoftwareWorkbench:
                                     model_name=self.model_name, policy_version=self.policy_version,
                                     token_budget=self.token_budget,
                                     enforce_policy_version=self.enforce_policy_version,
-                                    tools=self.allowed_tools)
+                                    tools=self.allowed_tools,
+                                    fallback_providers=self.fallback_providers)
         try:
             return await runtime.run(goal, initial_facts=facts)
         finally:

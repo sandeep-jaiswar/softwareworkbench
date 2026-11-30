@@ -58,6 +58,21 @@ def test_reduce_context_repair_changes_next_attempt_input():
     assert seen == [[1, 2, 3, 4], [1, 2]]
 
 
+def test_switch_provider_repair_rotates_to_declared_fallback():
+    class Primary:
+        def implement(self, decision):
+            raise RuntimeError("primary unavailable")
+
+    class Fallback:
+        def implement(self, decision):
+            return {"facts": "observed"} if decision.action == "inspect" else {"answer": "done"}
+
+    runtime = AgentRuntime(Primary(), fallback_providers=(Fallback(),))
+    state = runtime.run("goal")
+    assert state.completed
+    assert any(event.payload.get("action") == "switch_provider" for event in runtime.log.all())
+
+
 def test_jsonl_log_reloads_and_verifies_integrity(tmp_path):
     path = tmp_path / "events.jsonl"
     log = JsonlEventLog(path)

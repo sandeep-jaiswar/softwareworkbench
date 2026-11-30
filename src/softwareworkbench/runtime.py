@@ -100,8 +100,11 @@ class AgentRuntime:
                  engine: DecisionEngine | None = None, healer: Any | None = None,
                  bus: Any | None = None, model_name: str | None = None,
                  token_budget: TokenBudget | None = None, policy_version: str = "rego-v1",
-                 tools: tuple[str, ...] = (), enforce_policy_version: bool = False) -> None:
+                 tools: tuple[str, ...] = (), enforce_policy_version: bool = False,
+                 fallback_providers: tuple[ImplementationProvider, ...] = ()) -> None:
         self.provider = provider
+        self._providers = (provider, *fallback_providers)
+        self._provider_index = 0
         self.log = log or EventLog()
         if decide is not None and engine is not None:
             raise ValueError("provide decide or engine, not both")
@@ -120,6 +123,13 @@ class AgentRuntime:
         self.tools = tuple(sorted(set(tools)))
         self.enforce_policy_version = enforce_policy_version
         self._run_id: str | None = None
+
+    def _switch_provider(self) -> bool:
+        if self._provider_index + 1 >= len(self._providers):
+            return False
+        self._provider_index += 1
+        self.provider = self._providers[self._provider_index]
+        return True
 
     def _emit(self, event: Event) -> Event:
         if self._run_id is not None and "run_id" not in event.payload:
@@ -147,6 +157,8 @@ class AgentRuntime:
                     "attempt": state.attempts, "reason": type(exc).__name__, "action": repair.name,
                 }))
                 self.healer.apply(repair, state.facts)
+                if repair.name == "switch_provider":
+                    self._switch_provider()
                 if repair.name == "stop":
                     break
                 continue
@@ -174,6 +186,8 @@ class AgentRuntime:
                     **decision.arguments, "attempt": state.attempts, "action": repair.name,
                 }))
                 self.healer.apply(repair, state.facts)
+                if repair.name == "switch_provider":
+                    self._switch_provider()
                 if repair.name == "stop":
                     break
                 continue
@@ -201,6 +215,8 @@ class AgentRuntime:
                     "action": repair.name,
                 }))
                 self.healer.apply(repair, state.facts)
+                if repair.name == "switch_provider":
+                    self._switch_provider()
                 if repair.name == "stop":
                     break
         self._emit(Event("run.completed", {"completed": state.completed, "attempts": state.attempts}))
