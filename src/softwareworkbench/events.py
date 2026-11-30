@@ -87,8 +87,16 @@ class IdempotentConsumer:
 class ExecutionReplayer:
     """Rebuild execution state from committed events without calling a provider."""
 
-    def replay(self, events: Iterable[Event], *, run_id: str | None = None) -> ExecutionState:
+    @staticmethod
+    def verify(events: Iterable[Event]) -> tuple[Event, ...]:
         source = tuple(events)
+        for expected_sequence, event in enumerate(source, 1):
+            if event.sequence != expected_sequence or event.event_id != event.seal(expected_sequence).event_id:
+                raise ValueError(f"event integrity check failed at sequence {expected_sequence}")
+        return source
+
+    def replay(self, events: Iterable[Event], *, run_id: str | None = None) -> ExecutionState:
+        source = self.verify(events)
         if run_id is None:
             starts = [event for event in source if event.kind == "run.started"]
             if not starts:
