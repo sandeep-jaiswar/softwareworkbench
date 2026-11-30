@@ -1,6 +1,7 @@
 import asyncio
 
-from softwareworkbench.adapters import AsyncLangGraphProvider, LangGraphDecisionEngine
+from softwareworkbench.adapters import (AsyncLangGraphDecisionEngine, AsyncLangGraphProvider,
+                                         LangGraphDecisionEngine)
 from softwareworkbench.runtime import Decision, ExecutionState
 
 
@@ -25,3 +26,13 @@ def test_async_langgraph_provider_uses_ainvoke():
     result = asyncio.run(AsyncLangGraphProvider(Graph()).implement(
         Decision("implement", {"value": "ok"}, "implement")))
     assert result == {"answer": "ok"}
+
+
+def test_async_langgraph_decision_engine_uses_ainvoke():
+    class Graph:
+        async def ainvoke(self, payload):
+            return {"decision": {"action": "finish", "arguments": {},
+                                  "rationale": "Done.", "policy_version": "rego-v1"}}
+
+    decision = asyncio.run(AsyncLangGraphDecisionEngine(Graph()).decide(ExecutionState("goal")))
+    assert decision.action == "finish"

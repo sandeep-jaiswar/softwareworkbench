@@ -97,6 +97,31 @@ class LangGraphDecisionEngine:
         return decision_from_result(output)
 
 
+class AsyncLangChainDecisionEngine:
+    """Adapt a LangChain Runnable with ``ainvoke`` to async decisions."""
+
+    def __init__(self, runnable: Any) -> None:
+        self.runnable = runnable
+
+    async def decide(self, state: ExecutionState) -> Decision:
+        method = getattr(self.runnable, "ainvoke", None) or getattr(self.runnable, "invoke", None)
+        if method is None:
+            raise TypeError("runnable must provide ainvoke or invoke")
+        output = method({"goal": state.goal, "facts": state.facts,
+                         "attempts": state.attempts, "completed": state.completed})
+        if inspect.isawaitable(output):
+            output = await output
+        if isinstance(output, dict) and isinstance(output.get("decision"), dict):
+            output = output["decision"]
+        if not isinstance(output, dict):
+            raise ValueError("LangChain decision output must be an object")
+        return decision_from_result(output)
+
+
+class AsyncLangGraphDecisionEngine(AsyncLangChainDecisionEngine):
+    """Adapt a compiled LangGraph graph with ``ainvoke`` to async decisions."""
+
+
 class CallableProvider:
     def __init__(self, implementation: Callable[[Decision], dict[str, Any]]) -> None:
         self.implementation = implementation
