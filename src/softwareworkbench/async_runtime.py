@@ -73,8 +73,20 @@ class AsyncAgentRuntime:
                 state.completed = True
                 break
             if decision.action == "repair":
-                await self._emit(Event("run.repair_requested", decision.arguments))
                 state.attempts += 1
+                from .healing import RepairAction
+                requested = decision.arguments.get("action", "retry")
+                try:
+                    repair = self.healer.validate(RepairAction(requested, state.attempts,
+                                                               decision.arguments.get("reason", "policy")))
+                except (TypeError, ValueError):
+                    repair = RepairAction("stop", state.attempts, "unknown-repair-action")
+                await self._emit(Event("run.repair_requested", {
+                    **decision.arguments, "attempt": state.attempts, "action": repair.name,
+                }))
+                self.healer.apply(repair, state.facts)
+                if repair.name == "stop":
+                    break
                 continue
             try:
                 result = await _maybe_await(self.provider.implement(decision))

@@ -108,6 +108,17 @@ def test_decision_failure_applies_context_repair_before_retry():
     assert seen == [[1, 2, 3, 4], [1, 2]]
 
 
+def test_unknown_policy_repair_stops_safely():
+    class Engine:
+        def decide(self, state):
+            return Decision("repair", {"action": "unknown"}, "Repair.", "rego-v1")
+
+    runtime = AgentRuntime(Provider(), engine=Engine())
+    state = runtime.run("goal")
+    assert not state.completed
+    assert runtime.log.all()[-2].payload["action"] == "stop"
+
+
 def test_jsonl_log_rejects_tampering(tmp_path):
     path = tmp_path / "events.jsonl"
     log = JsonlEventLog(path)
