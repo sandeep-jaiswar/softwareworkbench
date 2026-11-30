@@ -255,6 +255,11 @@ class SoftwareWorkbench:
         self.semantic.register_model(name, model)
         return self
 
+    def register_semantic_graph(self, name: str, graph: Any) -> "SoftwareWorkbench":
+        """Register a stable RDF graph name for built-in SHACL and SPARQL tools."""
+        self.semantic.register_graph(name, graph)
+        return self
+
     def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None,
             context_items: Any | None = None):
         facts = dict(initial_facts or {})

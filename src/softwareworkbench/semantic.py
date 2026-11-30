@@ -41,11 +41,13 @@ class SemanticToolchain:
     def __init__(self, *, shacl: Callable[..., Any] | None = None,
                  swrl: Callable[..., Any] | None = None,
                  odrl: Callable[..., Any] | None = None,
-                 models: Mapping[str, Any] | None = None) -> None:
+                 models: Mapping[str, Any] | None = None,
+                 graphs: Mapping[str, Any] | None = None) -> None:
         self._shacl = shacl
         self._swrl = swrl or apply_swrl
         self._odrl = odrl or odrl_authorize
         self._models = dict(models or {})
+        self._graphs = dict(graphs or {})
 
     def register_model(self, name: str, model: Any) -> None:
         """Register a stable name for a Pydantic-compatible model."""
@@ -61,6 +63,20 @@ class SemanticToolchain:
                 raise ValueError(f"unknown semantic model: {model}") from exc
         return model
 
+    def register_graph(self, name: str, graph: Any) -> None:
+        """Register a stable name for an RDF graph used by SHACL or SPARQL."""
+        if not name or name in self._graphs:
+            raise ValueError(f"invalid or duplicate semantic graph: {name}")
+        self._graphs[name] = graph
+
+    def _resolve_graph(self, graph: Any) -> Any:
+        if isinstance(graph, str):
+            try:
+                return self._graphs[graph]
+            except KeyError as exc:
+                raise ValueError(f"unknown semantic graph: {graph}") from exc
+        return graph
+
     def operations(self) -> tuple[str, ...]:
         """Return the stable names of the built-in semantic operations."""
         return self.OPERATIONS
@@ -73,8 +89,10 @@ class SemanticToolchain:
             "pydantic.validate": lambda: self.pydantic(
                 self._resolve_model(arguments["model"]), arguments["value"]),
             "shacl.validate": lambda: self.shacl_validate(
-                arguments["data_graph"], arguments["shapes_graph"], **arguments.get("options", {})),
-            "sparql.query": lambda: self.sparql(arguments["graph"], arguments["query"]),
+                self._resolve_graph(arguments["data_graph"]),
+                self._resolve_graph(arguments["shapes_graph"]), **arguments.get("options", {})),
+            "sparql.query": lambda: self.sparql(
+                self._resolve_graph(arguments["graph"]), arguments["query"]),
             "swrl.infer": lambda: self.swrl_infer(arguments["graph"], arguments["rules"]),
             "odrl.authorize": lambda: self.odrl_authorize(arguments["request"], arguments["policy"]),
             "prov-o.provenance": lambda: self.provenance(arguments["activity"], arguments["payload"]),

@@ -70,3 +70,14 @@ def test_pydantic_models_can_use_stable_names_for_serialized_tools():
     assert toolchain.call("pydantic.validate", {
         "model": "Invoice", "value": {"value": 7},
     }) == {"validated": 7}
+
+
+def test_rdf_graphs_can_use_stable_names_for_serialized_tools():
+    class Graph:
+        def query(self, query):
+            return [query]
+
+    toolchain = SemanticToolchain(graphs={"data": Graph()})
+    assert toolchain.call("sparql.query", {
+        "graph": "data", "query": "SELECT *",
+    }) == ["SELECT *"]

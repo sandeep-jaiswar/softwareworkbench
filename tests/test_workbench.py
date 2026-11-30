@@ -233,6 +233,19 @@ def test_workbench_registers_named_pydantic_models():
     assert result.ok and result.output == {"validated": 7}
 
 
+def test_workbench_registers_named_semantic_graphs():
+    class Graph:
+        def query(self, query):
+            return [query]
+
+    workbench = SoftwareWorkbench(Provider(), allowed_tools=("sparql.query",))
+    assert workbench.register_semantic_graph("data", Graph()) is workbench
+    result = workbench.call_tool("sparql.query", {
+        "graph": "data", "query": "SELECT *",
+    })
+    assert result.ok and result.output == ["SELECT *"]
+
+
 def test_provenance_tool_commits_prov_o_record():
     workbench = SoftwareWorkbench(Provider(), allowed_tools=("prov-o.provenance",))
     result = workbench.call_semantic_tool("prov-o.provenance", {

@@ -62,6 +62,8 @@ The runtime must support replay.
 36. The framework SHALL expose Pydantic, SHACL, SPARQL, SWRL, ODRL, and PROV-O boundaries.
 The built-in Pydantic tool SHALL support stable registered model names for
 serialized MCP and JSON-RPC calls.
+The built-in SHACL and SPARQL tools SHALL support stable registered graph names
+for serialized MCP and JSON-RPC calls.
 37. Missing optional SHACL and SPARQL engines SHALL fail explicitly. They SHALL not silently skip validation.
 38. The built-in SWRL and ODRL subsets SHALL be deterministic and bounded.
 39. Optional integrations SHALL be installable through named package extras.
