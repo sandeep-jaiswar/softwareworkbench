@@ -35,3 +35,27 @@ def test_tool_registry_can_enforce_odrl_policy():
     tools.register(ToolSpec("add", "Add", {"type": "object", "properties": {"allowed": {"type": "boolean"}}, "required": ["allowed"]}, lambda _: 1))
     assert tools.call_tool("add", {"allowed": False}).error == "PermissionError"
     assert tools.call_tool("add", {"allowed": True}).ok is True
+
+
+def test_tool_registry_supports_pydantic_compatible_models():
+    class Input:
+        @classmethod
+        def model_validate(cls, value):
+            if not isinstance(value.get("query"), str):
+                raise ValueError("query must be text")
+            return cls()
+
+    class Output:
+        @classmethod
+        def model_validate(cls, value):
+            if not isinstance(value.get("answer"), str):
+                raise ValueError("answer must be text")
+            return cls()
+
+    tools = ToolRegistry(ToolPolicy(["search"]))
+    tools.register(ToolSpec("search", "Search", {
+        "type": "object", "properties": {"query": {"type": "string"}},
+        "required": ["query"]
+    }, lambda args: {"answer": args["query"]}, Input, Output))
+    assert tools.call_tool("search", {"query": "workbench"}).ok
+    assert not tools.call_tool("search", {"query": 3}).ok

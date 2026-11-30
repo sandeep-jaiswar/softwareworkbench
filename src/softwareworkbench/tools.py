@@ -16,6 +16,8 @@ class ToolSpec:
     description: str
     input_schema: Mapping[str, Any]
     handler: Callable[[dict[str, Any]], Any]
+    input_model: Any | None = None
+    output_model: Any | None = None
 
     def public(self) -> dict[str, Any]:
         return {"name": self.name, "description": self.description,
@@ -81,8 +83,9 @@ class ToolRegistry:
                         {"tool": name, "arguments": arguments}, self.odrl_policies[name]):
                     raise PermissionError(f"ODRL policy denied tool: {name}")
             spec = self._tools[name]
-            self._validate(spec.input_schema, arguments)
+            self._validate(spec.input_schema, arguments, spec.input_model)
             output = spec.handler(arguments)
+            self._validate_model(spec.output_model, output)
             canonical(output)
             result = ToolResult(name, True, output=output)
             self._emit("tool.succeeded", result.as_dict())
@@ -102,10 +105,11 @@ class ToolRegistry:
                         {"tool": name, "arguments": arguments}, self.odrl_policies[name]):
                     raise PermissionError(f"ODRL policy denied tool: {name}")
             spec = self._tools[name]
-            self._validate(spec.input_schema, arguments)
+            self._validate(spec.input_schema, arguments, spec.input_model)
             output = spec.handler(arguments)
             if inspect.isawaitable(output):
                 output = await output
+            self._validate_model(spec.output_model, output)
             canonical(output)
             result = ToolResult(name, True, output=output)
             await self._emit_async("tool.succeeded", result.as_dict())
@@ -116,9 +120,10 @@ class ToolRegistry:
             return result
 
     @staticmethod
-    def _validate(schema: Mapping[str, Any], arguments: dict[str, Any]) -> None:
+    def _validate(schema: Mapping[str, Any], arguments: dict[str, Any], model: Any | None = None) -> None:
         if not isinstance(arguments, dict):
             raise TypeError("tool arguments must be an object")
+        ToolRegistry._validate_model(model, arguments)
         required = schema.get("required", [])
         missing = [key for key in required if key not in arguments]
         if missing:
@@ -131,4 +136,13 @@ class ToolRegistry:
             valid = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict, "array": list}.get(expected)
             if valid is not None and (not isinstance(value, valid) or (expected == "integer" and isinstance(value, bool))):
                 raise TypeError(f"invalid type for tool argument: {key}")
+
+    @staticmethod
+    def _validate_model(model: Any | None, value: Any) -> None:
+        if model is None:
+            return
+        validator = getattr(model, "model_validate", None) or getattr(model, "parse_obj", None)
+        if validator is None:
+            raise TypeError("tool model must provide Pydantic model_validate or parse_obj")
+        validator(value)
 
