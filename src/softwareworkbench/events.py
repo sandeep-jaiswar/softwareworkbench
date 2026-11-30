@@ -33,6 +33,19 @@ class AsyncInMemoryEventBus(InMemoryEventBus):
                 await result
 
 
+class EventReplayDispatcher:
+    """Republish verified committed events without executing providers."""
+
+    def __init__(self, bus: InMemoryEventBus) -> None:
+        self.bus = bus
+
+    def dispatch(self, events: Iterable[Event]) -> int:
+        verified = ExecutionReplayer.verify(events)
+        for event in verified:
+            self.bus.publish(event)
+        return len(verified)
+
+
 class ReceiptStore:
     def __init__(self) -> None:
         self._receipts: set[tuple[str, str]] = set()
