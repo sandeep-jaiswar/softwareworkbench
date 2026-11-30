@@ -71,6 +71,13 @@ def test_relative_event_log_is_resolved_from_config_directory(tmp_path):
     assert config.event_log == str((tmp_path / "var" / "events.jsonl").resolve())
 
 
+def test_relative_opa_policy_file_is_resolved_from_config_directory(tmp_path):
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('[policy]\nengine = "opa-cli"\nfile = "policies/default.rego"\n', encoding="utf-8")
+    config = WorkbenchConfig.from_toml(config_path)
+    assert config.opa_policy_file == str((tmp_path / "policies" / "default.rego").resolve())
+
+
 def test_reference_configuration_declares_local_provider():
     from pathlib import Path
 

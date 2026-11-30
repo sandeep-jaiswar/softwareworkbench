@@ -42,6 +42,11 @@ class WorkbenchConfig:
                 event_log = str((Path(path).parent / event_log_path).resolve())
         policy = data.get("policy", {})
         provider = data.get("provider", {})
+        opa_policy_file = policy.get("file")
+        if opa_policy_file is not None:
+            opa_policy_path = Path(str(opa_policy_file))
+            if not opa_policy_path.is_absolute():
+                opa_policy_file = str((Path(path).parent / opa_policy_path).resolve())
         return cls(
             model=str(runtime.get("model", cls.model)),
             policy_version=str(runtime.get("policy_version", cls.policy_version)),
@@ -53,7 +58,7 @@ class WorkbenchConfig:
             policy_engine=str(policy.get("engine", cls.policy_engine)),
             opa_endpoint=str(policy["endpoint"]) if "endpoint" in policy else None,
             opa_policy_path=str(policy.get("path", cls.opa_policy_path)),
-            opa_policy_file=str(policy["file"]) if "file" in policy else None,
+            opa_policy_file=str(opa_policy_file) if opa_policy_file is not None else None,
             opa_query=str(policy.get("query", cls.opa_query)),
             opa_binary=str(policy.get("binary", cls.opa_binary)),
             opa_expected_digest=str(policy["expected_digest"]) if "expected_digest" in policy else None,

@@ -237,6 +237,7 @@ Capability discovery reports which optional engines are available.
 `WorkbenchConfig` loads model, policy, tools, and token budgets from TOML.
 `WorkbenchConfig` can select a durable JSONL event log with the `event_log` setting.
 Relative event-log paths SHALL resolve relative to the configuration file.
+Relative OPA policy-bundle paths SHALL resolve relative to the configuration file.
 `WorkbenchConfig` can select the fixture, OPA HTTP, or OPA CLI decision engine explicitly.
 `WorkbenchConfig` can construct Qwen3, vLLM, SGLang, OpenAI, or Anthropic providers.
 Hosted provider credentials SHALL use an explicitly named environment variable.
