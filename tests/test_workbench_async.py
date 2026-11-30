@@ -1,6 +1,7 @@
 import asyncio
 
 from softwareworkbench.workbench import SoftwareWorkbench
+from softwareworkbench.tools import ToolSpec
 
 
 class Provider:
@@ -65,3 +66,41 @@ def test_workbench_calls_async_tools_without_blocking():
     result, events = asyncio.run(run())
     assert result.as_dict() == {"name": "echo", "ok": True, "output": "ok"}
     assert events == ["tool.called", "tool.succeeded"]
+
+
+def test_overlapping_async_runs_keep_tool_events_correlated():
+    async def run():
+        gate = asyncio.Event()
+        workbench = None
+
+        class Provider:
+            async def implement(self, decision):
+                if decision.action == "inspect":
+                    await gate.wait()
+                    await workbench.call_tool_async("echo", {})
+                    return {"facts": "seen"}
+                return {"answer": "done"}
+
+        workbench = SoftwareWorkbench(Provider(), allowed_tools=("echo",))
+        workbench.register_tool(ToolSpec("echo", "Echo", {
+            "type": "object", "properties": {}, "required": []
+        }, lambda _: "ok"))
+        first = asyncio.create_task(workbench.run_async("first"))
+        second = asyncio.create_task(workbench.run_async("second"))
+        while len([event for event in workbench.log.all() if event.kind == "decision.made"]) < 2:
+            await asyncio.sleep(0)
+        run_ids = {
+            event.payload["run_id"] for event in workbench.log.all()
+            if event.kind == "run.started"
+        }
+        gate.set()
+        await asyncio.gather(first, second)
+        tool_run_ids = {
+            event.payload["run_id"] for event in workbench.log.all()
+            if event.kind.startswith("tool.")
+        }
+        return run_ids, tool_run_ids
+
+    run_ids, tool_run_ids = asyncio.run(run())
+    assert len(run_ids) == 2
+    assert tool_run_ids == run_ids

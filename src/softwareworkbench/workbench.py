@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 from typing import Any
 
 from .controls import RunManifest, TokenBudget, ToolPolicy
@@ -38,13 +39,17 @@ class SoftwareWorkbench:
         self.allowed_tools = allowed_tools
         self.enforce_policy_version = enforce_policy_version
         self.semantic = semantic or SemanticToolchain()
-        self._active_run_id: str | None = None
+        self._run_context: ContextVar[str | None] = ContextVar(
+            "softwareworkbench_run_id", default=None
+        )
+        self._last_run_id: str | None = None
         self.tools = ToolRegistry(ToolPolicy(allowed_tools), semantic=self.semantic,
                                   event_sink=self._record_tool_event)
 
     def _record_tool_event(self, event: Any) -> None:
-        if self._active_run_id is not None and "run_id" not in event.payload:
-            event = type(event)(event.kind, {**event.payload, "run_id": self._active_run_id})
+        run_id = self._run_context.get() or self._last_run_id
+        if run_id is not None and "run_id" not in event.payload:
+            event = type(event)(event.kind, {**event.payload, "run_id": run_id})
         committed = self.log.append(event)
         try:
             asyncio.get_running_loop()
@@ -69,17 +74,20 @@ class SoftwareWorkbench:
     def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
         facts = dict(initial_facts or {})
         budget = self.token_budget or TokenBudget(4096, 1024)
-        self._active_run_id = RunManifest.create(
+        run_id = RunManifest.create(
             goal, policy_version=self.policy_version,
             model=self.model_name or type(self.provider).__name__, budget=budget,
             tools=self.allowed_tools, inputs=facts).run_id
+        self._last_run_id = run_id
+        token = self._run_context.set(run_id)
         runtime = AgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
                                model_name=self.model_name, policy_version=self.policy_version,
                                token_budget=self.token_budget, tools=self.allowed_tools,
                                enforce_policy_version=self.enforce_policy_version)
-        state = runtime.run(goal, initial_facts=facts)
-        self._active_run_id = runtime._run_id
-        return state
+        try:
+            return runtime.run(goal, initial_facts=facts)
+        finally:
+            self._run_context.reset(token)
 
     def run_prompt(self, prompt: str, *, initial_facts: dict[str, Any] | None = None):
         specification = normalize_prompt(prompt)
@@ -90,18 +98,21 @@ class SoftwareWorkbench:
     async def run_async(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
         facts = dict(initial_facts or {})
         budget = self.token_budget or TokenBudget(4096, 1024)
-        self._active_run_id = RunManifest.create(
+        run_id = RunManifest.create(
             goal, policy_version=self.policy_version,
             model=self.model_name or type(self.provider).__name__, budget=budget,
             tools=self.allowed_tools, inputs=facts).run_id
+        self._last_run_id = run_id
+        token = self._run_context.set(run_id)
         runtime = AsyncAgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
                                     model_name=self.model_name, policy_version=self.policy_version,
                                     token_budget=self.token_budget,
                                     enforce_policy_version=self.enforce_policy_version,
                                     tools=self.allowed_tools)
-        state = await runtime.run(goal, initial_facts=facts)
-        self._active_run_id = runtime._run_id
-        return state
+        try:
+            return await runtime.run(goal, initial_facts=facts)
+        finally:
+            self._run_context.reset(token)
 
     def mcp_server(self) -> McpServer:
         return McpServer(self.tools)
