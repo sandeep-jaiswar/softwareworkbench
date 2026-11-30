@@ -232,7 +232,7 @@ class SoftwareWorkbench:
 
         await emit(Event("tool.called", {"name": name, "semantic": True}))
         try:
-            result = self.semantic.call(name, arguments)
+            result = await asyncio.to_thread(self.semantic.call, name, arguments)
             await emit(Event("tool.succeeded", {
                 "name": name, "semantic": True, "result_type": type(result).__name__,
             }))
