@@ -48,6 +48,12 @@ def test_workbench_has_opa_composition_constructors():
     assert cli.engine.__class__.__name__ == "OpaCliDecisionEngine"
 
 
+def test_opa_http_constructor_accepts_custom_transport():
+    transport = lambda url, body: b"{}"
+    workbench = SoftwareWorkbench.from_opa_http(Provider(), "http://opa", transport=transport)
+    assert workbench.engine.transport is transport
+
+
 def test_workbench_binds_tool_decisions_to_registered_tools():
     class Engine:
         def decide(self, state):

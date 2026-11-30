@@ -83,8 +83,10 @@ class SoftwareWorkbench:
     def from_opa_http(cls, provider: ImplementationProvider, endpoint: str,
                       policy_path: str = "softwareworkbench/decision", **kwargs: Any) -> "SoftwareWorkbench":
         """Compose a workbench with an OPA HTTP decision authority."""
+        transport = kwargs.pop("transport", None)
         return cls(provider, engine=OpaHttpDecisionEngine(
-            endpoint, policy_path, max_attempts=kwargs.get("max_attempts", 3)), **kwargs)
+            endpoint, policy_path, transport=transport,
+            max_attempts=kwargs.get("max_attempts", 3)), **kwargs)
 
     @classmethod
     def from_opa_cli(cls, provider: ImplementationProvider, policy_file: str,
