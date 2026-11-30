@@ -1,0 +1,78 @@
+"""Async execution runtime using the same contracts and event envelopes."""
+
+from __future__ import annotations
+
+import inspect
+from typing import Any
+
+from .controls import RunManifest, TokenBudget
+from .healing import SelfHealer
+from .runtime import Decision, Event, EventLog, ExecutionState, canonical, validate_decision
+
+
+async def _maybe_await(value: Any) -> Any:
+    if inspect.isawaitable(value):
+        return await value
+    return value
+
+
+class AsyncAgentRuntime:
+    def __init__(self, provider: Any, *, engine: Any | None = None, log: EventLog | None = None,
+                 bus: Any | None = None, policy_version: str = "rego-v1",
+                 model_name: str | None = None, token_budget: TokenBudget | None = None,
+                 healer: SelfHealer | None = None) -> None:
+        if engine is None:
+            from .rego import RegoFixtureEngine
+            engine = RegoFixtureEngine()
+        self.provider = provider
+        self.engine = engine
+        self.log = log or EventLog()
+        self.bus = bus
+        self.policy_version = policy_version
+        self.model_name = model_name or type(provider).__name__
+        self.token_budget = token_budget or TokenBudget(4096, 1024)
+        self.healer = healer or SelfHealer()
+        self._run_id: str | None = None
+
+    async def _emit(self, event: Event) -> None:
+        if self._run_id is not None and "run_id" not in event.payload:
+            event = Event(event.kind, {**event.payload, "run_id": self._run_id})
+        committed = self.log.append(event)
+        if self.bus is not None:
+            publish = getattr(self.bus, "publish_async", None) or getattr(self.bus, "publish")
+            await _maybe_await(publish(committed))
+
+    async def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
+        state = ExecutionState(goal, dict(initial_facts or {}))
+        manifest = RunManifest.create(goal, policy_version=self.policy_version, model=self.model_name,
+                                      budget=self.token_budget, inputs=state.facts)
+        self._run_id = manifest.run_id
+        await self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
+                                                "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
+        while not state.completed and state.attempts < self.healer.max_attempts:
+            decision = validate_decision(await _maybe_await(self.engine.decide(state)))
+            await self._emit(Event("decision.made", {"decision": decision.__dict__}))
+            if decision.action == "finish":
+                state.completed = True
+                break
+            try:
+                result = await _maybe_await(self.provider.implement(decision))
+                if not isinstance(result, dict):
+                    raise TypeError("provider result must be an object")
+                canonical(result)
+                await self._emit(Event("effect.succeeded", {"action": decision.action, "result": result}))
+                state.facts.update(result)
+                state.attempts = 0
+                if decision.action == "implement":
+                    state.completed = True
+            except Exception as exc:
+                state.attempts += 1
+                await self._emit(Event("effect.failed", {"action": decision.action, "error": type(exc).__name__}))
+                repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
+                await self._emit(Event("run.repair_requested", {"attempt": state.attempts,
+                                                                  "reason": type(exc).__name__, "action": repair.name}))
+                if repair.name == "stop":
+                    break
+        await self._emit(Event("run.completed", {"completed": state.completed, "attempts": state.attempts}))
+        return state
+
