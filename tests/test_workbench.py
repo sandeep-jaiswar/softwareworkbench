@@ -84,17 +84,20 @@ def test_workbench_exposes_configured_semantic_toolchain():
     assert workbench.provenance("run", {"x": 1}).prov_o()
 
 
-def test_workbench_proposes_learning_from_committed_history():
+def test_workbench_proposes_learning_from_committed_history(tmp_path):
     class Optimizer:
         def compile(self, program, trainset):
             return {"program": program, "examples": len(trainset)}
 
     workbench = SoftwareWorkbench(Provider(), policy_version="rego-v9")
     workbench.run("goal")
-    proposal = workbench.propose_learning(Optimizer(), "program", lambda _: 0.9)
+    from softwareworkbench.learning import LearningProposalStore
+    store = LearningProposalStore(tmp_path / "proposals.jsonl")
+    proposal = workbench.propose_learning(Optimizer(), "program", lambda _: 0.9, store=store)
     assert proposal.source_policy == "rego-v9"
     assert proposal.dataset_version.startswith("dataset-v1-")
     assert proposal.evidence
+    assert store.latest(proposal.proposal_id).status == "proposed"
 
 
 def test_workbench_can_replay_and_inspect_an_explicit_run():

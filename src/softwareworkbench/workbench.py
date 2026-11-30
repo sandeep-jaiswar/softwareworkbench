@@ -128,12 +128,15 @@ class SoftwareWorkbench:
         return LearningDataset.from_events(self.log.all())
 
     def propose_learning(self, optimizer: Any, program: Any, evaluator: Any,
-                         *, evidence: tuple[Any, ...] = ()):
+                         *, evidence: tuple[Any, ...] = (), store: Any | None = None):
         """Create an approval-gated DSPy proposal from committed run history."""
         dataset = self.learning_dataset()
         source_evidence = list(evidence) + [{"event_id": event_id} for event_id in dataset.source_event_ids]
-        return DspyOfflineLearner(optimizer, evaluator=evaluator).propose(
+        proposal = DspyOfflineLearner(optimizer, evaluator=evaluator).propose(
             program, dataset, source_policy=self.policy_version, evidence=source_evidence)
+        if store is not None:
+            store.put(proposal)
+        return proposal
 
     def validate(self, model: Any, value: Any) -> Any:
         return self.semantic.pydantic(model, value)
