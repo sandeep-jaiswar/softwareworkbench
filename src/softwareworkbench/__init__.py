@@ -19,7 +19,8 @@ from .tools import ToolRegistry, ToolResult, ToolSpec
 from .mcp import McpServer
 from .workbench import SoftwareWorkbench
 from .inspection import DecisionTrace, RunInspector, RunReport
-from .providers import AllProvidersFailed, BudgetedProvider, FailoverProvider, TokenBudgetExceeded
+from .providers import (AllProvidersFailed, AsyncBudgetedProvider, AsyncFailoverProvider,
+                        BudgetedProvider, FailoverProvider, TokenBudgetExceeded)
 from .cloudevents import from_cloudevent, to_cloudevent
 from .specification import WorkSpecification, normalize_prompt
 from .semantic import ProvenanceRecord, SemanticToolchain
@@ -41,7 +42,7 @@ __all__ += ["ToolRegistry", "ToolResult", "ToolSpec"]
 __all__ += ["McpServer"]
 __all__ += ["SoftwareWorkbench"]
 __all__ += ["DecisionTrace", "RunInspector", "RunReport"]
-__all__ += ["AllProvidersFailed", "BudgetedProvider", "FailoverProvider", "TokenBudgetExceeded"]
+__all__ += ["AllProvidersFailed", "AsyncBudgetedProvider", "AsyncFailoverProvider", "BudgetedProvider", "FailoverProvider", "TokenBudgetExceeded"]
 __all__ += ["from_cloudevent", "to_cloudevent"]
 __all__ += ["WorkSpecification", "normalize_prompt"]
 __all__ += ["ProvenanceRecord", "SemanticToolchain"]

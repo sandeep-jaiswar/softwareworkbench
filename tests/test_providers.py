@@ -1,6 +1,7 @@
 import pytest
+import asyncio
 
-from softwareworkbench.providers import AllProvidersFailed, FailoverProvider
+from softwareworkbench.providers import AllProvidersFailed, AsyncFailoverProvider, FailoverProvider
 from softwareworkbench.runtime import Decision
 from softwareworkbench.usage import Usage
 
@@ -28,3 +29,17 @@ def test_failover_reports_all_provider_errors():
     with pytest.raises(AllProvidersFailed) as raised:
         FailoverProvider([Broken(), Broken()]).implement(Decision("implement", {}, "facts"))
     assert raised.value.errors == ("TimeoutError", "TimeoutError")
+
+
+def test_async_failover_awaits_in_declared_order():
+    class AsyncBroken:
+        async def implement(self, decision):
+            raise TimeoutError()
+
+    class AsyncWorking:
+        async def implement(self, decision):
+            return {"answer": "ok"}
+
+    result = asyncio.run(AsyncFailoverProvider([AsyncBroken(), AsyncWorking()]).implement(
+        Decision("implement", {}, "facts")))
+    assert result == {"answer": "ok"}

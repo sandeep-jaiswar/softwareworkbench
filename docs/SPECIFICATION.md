@@ -111,6 +111,7 @@ The runtime must support replay.
 85. MCP batches SHALL return an invalid-request response for each malformed non-object item.
 86. Run inspection SHALL report decision-engine failures separately from effect failures.
 87. Async event replay SHALL verify committed events before publishing them to awaitable consumers.
+88. Async provider routing SHALL preserve declared failover order and token-budget enforcement.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

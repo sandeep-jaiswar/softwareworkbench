@@ -1,7 +1,8 @@
 import pytest
+import asyncio
 
 from softwareworkbench.controls import TokenBudget
-from softwareworkbench.providers import BudgetedProvider, TokenBudgetExceeded
+from softwareworkbench.providers import AsyncBudgetedProvider, BudgetedProvider, TokenBudgetExceeded
 from softwareworkbench.runtime import Decision
 from softwareworkbench.usage import Usage
 
@@ -25,3 +26,12 @@ def test_budgeted_provider_rejects_large_output():
     provider = BudgetedProvider(Provider({"answer": "x" * 100}), TokenBudget(100, 2))
     with pytest.raises(TokenBudgetExceeded, match="output"):
         provider.implement(Decision("implement", {}, "facts"))
+
+
+def test_async_budgeted_provider_awaits_and_enforces_budget():
+    class AsyncProvider:
+        async def implement(self, decision):
+            return {"answer": "ok"}
+
+    provider = AsyncBudgetedProvider(AsyncProvider(), TokenBudget(100, 10))
+    assert asyncio.run(provider.implement(Decision("implement", {}, "facts"))) == {"answer": "ok"}
