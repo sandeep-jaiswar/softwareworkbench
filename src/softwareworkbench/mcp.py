@@ -129,6 +129,21 @@ class McpServer:
                 writer.write(canonical(response) + "\n")
                 writer.flush()
 
+    async def serve_stdio_async(self, reader: Any, writer: Any) -> None:
+        """Serve newline-delimited JSON-RPC over async reader and writer objects."""
+        for_line = reader.__aiter__()
+        async for line in for_line:
+            if not line.strip():
+                continue
+            response = await self.handle_message_async(json.loads(line))
+            if response is not None:
+                written = writer.write(canonical(response) + "\n")
+                if hasattr(written, "__await__"):
+                    await written
+                flushed = writer.flush()
+                if hasattr(flushed, "__await__"):
+                    await flushed
+
     def handle_http(self, body: bytes, *, protocol_version: str | None = None) -> tuple[int, dict[str, str], bytes]:
         """Handle one Streamable HTTP JSON-RPC request without owning a web server."""
         if protocol_version is None:
