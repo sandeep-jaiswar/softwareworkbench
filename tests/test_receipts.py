@@ -40,3 +40,12 @@ def test_jsonl_receipt_commit_is_idempotent_on_repeat(tmp_path):
     store.commit("projection", "event-1")
     store.commit("projection", "event-1")
     assert len(path.read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_jsonl_receipt_stores_reload_commits_across_instances(tmp_path):
+    path = tmp_path / "receipts.jsonl"
+    first = JsonlReceiptStore(path)
+    second = JsonlReceiptStore(path)
+    assert first.claim("projection", "event-1")
+    first.commit("projection", "event-1")
+    assert not second.claim("projection", "event-1")

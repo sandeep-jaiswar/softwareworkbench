@@ -111,18 +111,45 @@ class ReceiptStore:
 
 
 class JsonlReceiptStore(ReceiptStore):
+    _path_locks: dict[str, threading.Lock] = {}
+    _path_locks_guard = threading.Lock()
+
     def __init__(self, path: str | Path) -> None:
         super().__init__()
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        path_key = str(self.path.resolve())
+        with self._path_locks_guard:
+            self._lock = self._path_locks.setdefault(path_key, threading.Lock())
+        with self._lock:
+            self._reload_unlocked()
+
+    def _reload_unlocked(self) -> None:
+        current_size = self.path.stat().st_size if self.path.exists() else 0
+        if current_size == getattr(self, "_known_size", -1):
+            return
         if self.path.exists():
             for line in self.path.read_text(encoding="utf-8").splitlines():
-                consumer, event_id = json.loads(line)
-                self._receipts.add((consumer, event_id))
+                record = json.loads(line)
+                if (not isinstance(record, list) or len(record) != 2
+                        or not all(isinstance(item, str) for item in record)):
+                    raise ValueError("invalid receipt record")
+                self._receipts.add((record[0], record[1]))
+        self._known_size = current_size
+
+    def claim(self, consumer: str, event_id: str) -> bool:
+        with self._lock:
+            self._reload_unlocked()
+            key = (consumer, event_id)
+            if key in self._receipts or key in self._pending:
+                return False
+            self._pending.add(key)
+            return True
 
     def commit(self, consumer: str, event_id: str) -> None:
         key = (consumer, event_id)
         with self._lock:
+            self._reload_unlocked()
             if key in self._receipts:
                 self._pending.discard(key)
                 return
@@ -133,6 +160,7 @@ class JsonlReceiptStore(ReceiptStore):
                 os.fsync(stream.fileno())
             self._pending.discard(key)
             self._receipts.add(key)
+            self._known_size = self.path.stat().st_size
 
 
 class IdempotentConsumer:
