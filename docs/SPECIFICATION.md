@@ -141,8 +141,9 @@ The runtime must support replay.
 
 ## Event names
 
-`run.started`, `decision.made`, `effect.succeeded`, `effect.failed`,
-`run.repair_requested`, and `run.completed` are the initial event types.
+`run.started`, `decision.made`, `decision.failed`, `decision.rejected`,
+`effect.succeeded`, `effect.failed`, `run.repair_requested`, `run.completed`,
+`tool.called`, `tool.succeeded`, and `tool.failed` are the event types.
 
 ## Acceptance criteria
 
