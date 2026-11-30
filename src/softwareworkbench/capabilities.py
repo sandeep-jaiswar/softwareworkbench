@@ -12,6 +12,9 @@ CAPABILITIES = {
     "dspy": "dspy",
     "langchain": "langchain_core",
     "langgraph": "langgraph",
+    "swrl": "softwareworkbench.semantic_logic",
+    "odrl": "softwareworkbench.semantic_logic",
+    "prov-o": "softwareworkbench.semantic",
 }
 
 

@@ -94,6 +94,7 @@ The runtime must support replay.
 68. Learning proposals SHALL record the dataset version used by the DSPy optimizer.
 69. The built-in Rego fixture SHALL use the runtime policy version when strict gating is enabled.
 70. Offline learning SHALL correlate decisions and outcomes by run identity.
+71. Capability discovery SHALL report the built-in SWRL, ODRL, and PROV-O subsets.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
