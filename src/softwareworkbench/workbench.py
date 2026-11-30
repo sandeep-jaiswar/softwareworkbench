@@ -49,7 +49,8 @@ class SoftwareWorkbench:
                     semantic: SemanticToolchain | None = None) -> "SoftwareWorkbench":
         return cls(provider, engine=engine, log=log, model_name=config.model,
                    policy_version=config.policy_version, token_budget=config.token_budget,
-                   allowed_tools=config.tools, semantic=semantic)
+                   allowed_tools=config.tools, semantic=semantic,
+                   enforce_policy_version=config.enforce_policy_version)
 
     def register_tool(self, spec: ToolSpec) -> "SoftwareWorkbench":
         self.tools.register(spec)

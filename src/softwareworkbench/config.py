@@ -16,6 +16,7 @@ class WorkbenchConfig:
     input_tokens: int = 4096
     output_tokens: int = 1024
     tools: tuple[str, ...] = ()
+    enforce_policy_version: bool = False
 
     @classmethod
     def from_toml(cls, path: str | Path) -> "WorkbenchConfig":
@@ -24,7 +25,8 @@ class WorkbenchConfig:
         budget = runtime.get("token_budget", {})
         tools = tuple(sorted(set(runtime.get("tools", []))))
         return cls(str(runtime.get("model", cls.model)), str(runtime.get("policy_version", cls.policy_version)),
-                   int(budget.get("input", cls.input_tokens)), int(budget.get("output", cls.output_tokens)), tools)
+                   int(budget.get("input", cls.input_tokens)), int(budget.get("output", cls.output_tokens)), tools,
+                   bool(runtime.get("enforce_policy_version", cls.enforce_policy_version)))
 
     @property
     def token_budget(self) -> TokenBudget:

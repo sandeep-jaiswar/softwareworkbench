@@ -116,6 +116,7 @@ The runtime must support replay.
 90. Learning proposal writes SHALL be synchronized and flushed before returning.
 91. The composition API SHALL create DSPy proposals from committed history with policy and evidence bindings.
 92. Event sealing SHALL redact secret fields independent of key casing or separator style.
+93. TOML configuration SHALL expose the strict policy-version enforcement gate.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

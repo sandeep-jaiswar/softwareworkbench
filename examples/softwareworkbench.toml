@@ -1,6 +1,7 @@
 [runtime]
 model = "Qwen/Qwen3-8B"
 policy_version = "rego-v1"
+enforce_policy_version = true
 tools = ["search"]
 
 [runtime.token_budget]
