@@ -36,6 +36,10 @@ class WorkbenchConfig:
         budget = runtime.get("token_budget", {})
         tools = tuple(sorted(set(runtime.get("tools", []))))
         event_log = runtime.get("event_log")
+        if event_log is not None:
+            event_log_path = Path(str(event_log))
+            if not event_log_path.is_absolute():
+                event_log = str((Path(path).parent / event_log_path).resolve())
         policy = data.get("policy", {})
         provider = data.get("provider", {})
         return cls(

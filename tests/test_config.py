@@ -45,6 +45,13 @@ def test_configured_workbench_can_use_durable_event_log(tmp_path):
     assert len(workbench.log.all()) == len(JsonlEventLog(path).all())
 
 
+def test_relative_event_log_is_resolved_from_config_directory(tmp_path):
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('[runtime]\nevent_log = "var/events.jsonl"\n', encoding="utf-8")
+    config = WorkbenchConfig.from_toml(config_path)
+    assert config.event_log == str((tmp_path / "var" / "events.jsonl").resolve())
+
+
 def test_toml_config_selects_opa_http_engine(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text('[policy]\nengine = "opa-http"\nendpoint = "http://opa"\npath = "sw/decision"\n', encoding="utf-8")
