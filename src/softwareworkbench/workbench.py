@@ -28,12 +28,12 @@ class SoftwareWorkbench:
         self.engine = engine
         self.log = log or EventLog()
         self.bus = InMemoryEventBus()
-        self.tools = ToolRegistry(ToolPolicy(allowed_tools))
         self.model_name = model_name
         self.policy_version = policy_version
         self.token_budget = token_budget
         self.allowed_tools = allowed_tools
         self.semantic = semantic or SemanticToolchain()
+        self.tools = ToolRegistry(ToolPolicy(allowed_tools), semantic=self.semantic)
 
     @classmethod
     def from_config(cls, provider: ImplementationProvider, config: WorkbenchConfig,

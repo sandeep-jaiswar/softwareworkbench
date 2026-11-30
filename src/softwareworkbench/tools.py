@@ -38,8 +38,11 @@ class ToolResult:
 
 
 class ToolRegistry:
-    def __init__(self, policy: ToolPolicy | None = None) -> None:
+    def __init__(self, policy: ToolPolicy | None = None, *, semantic: Any | None = None,
+                 odrl_policies: Mapping[str, Any] | None = None) -> None:
         self.policy = policy or ToolPolicy()
+        self.semantic = semantic
+        self.odrl_policies = dict(odrl_policies or {})
         self._tools: dict[str, ToolSpec] = {}
 
     def register(self, spec: ToolSpec) -> None:
@@ -53,6 +56,10 @@ class ToolRegistry:
     def call_tool(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         try:
             self.policy.authorize(name)
+            if name in self.odrl_policies:
+                if self.semantic is None or not self.semantic.odrl_authorize(
+                        {"tool": name, "arguments": arguments}, self.odrl_policies[name]):
+                    raise PermissionError(f"ODRL policy denied tool: {name}")
             spec = self._tools[name]
             self._validate(spec.input_schema, arguments)
             output = spec.handler(arguments)

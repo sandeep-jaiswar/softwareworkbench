@@ -22,3 +22,16 @@ def test_tool_registry_rejects_unauthorized_and_invalid_calls():
     assert tools.call_tool("shell", {}).error == "PermissionError"
     assert tools.call_tool("add", {"a": 1}).error == "ValueError"
     assert tools.call_tool("add", {"a": True, "b": 1}).error == "TypeError"
+
+
+def test_tool_registry_can_enforce_odrl_policy():
+    class Semantic:
+        def odrl_authorize(self, request, policy):
+            return request["arguments"].get("allowed") is True
+
+    tools = ToolRegistry(ToolPolicy(["add"]), semantic=Semantic(), odrl_policies={
+        "add": {"permission": [{"tool": "add"}]},
+    })
+    tools.register(ToolSpec("add", "Add", {"type": "object", "properties": {"allowed": {"type": "boolean"}}, "required": ["allowed"]}, lambda _: 1))
+    assert tools.call_tool("add", {"allowed": False}).error == "PermissionError"
+    assert tools.call_tool("add", {"allowed": True}).ok is True
