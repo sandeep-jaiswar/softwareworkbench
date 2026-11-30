@@ -46,6 +46,19 @@ class EventReplayDispatcher:
         return len(verified)
 
 
+class AsyncEventReplayDispatcher:
+    """Republish verified committed events to awaitable consumers."""
+
+    def __init__(self, bus: AsyncInMemoryEventBus) -> None:
+        self.bus = bus
+
+    async def dispatch(self, events: Iterable[Event]) -> int:
+        verified = ExecutionReplayer.verify(events)
+        for event in verified:
+            await self.bus.publish_async(event)
+        return len(verified)
+
+
 class ReceiptStore:
     def __init__(self) -> None:
         self._receipts: set[tuple[str, str]] = set()
