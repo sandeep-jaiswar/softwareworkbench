@@ -60,6 +60,15 @@ def test_in_run_tool_events_are_correlated_before_provider_returns():
     assert tool_events and all(event.payload["run_id"] == run_id for event in tool_events)
 
 
+def test_workbench_replays_committed_events_to_consumers():
+    workbench = SoftwareWorkbench(Provider())
+    workbench.run("goal")
+    received = []
+    workbench.bus.subscribe(received.append)
+    assert workbench.replay_events() == len(workbench.log.all())
+    assert received == list(workbench.log.all())
+
+
 def test_workbench_normalizes_raw_prompt_before_execution():
     workbench = SoftwareWorkbench(Provider())
     state = workbench.run_prompt("Build an invoice workflow.")

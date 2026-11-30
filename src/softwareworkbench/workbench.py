@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from .controls import RunManifest, TokenBudget, ToolPolicy
-from .events import ExecutionReplayer, InMemoryEventBus
+from .events import (AsyncEventReplayDispatcher, ExecutionReplayer,
+                     EventReplayDispatcher, InMemoryEventBus)
 from .mcp import McpServer
 from .runtime import AgentRuntime, DecisionEngine, EventLog, ImplementationProvider
 from .tools import ToolRegistry, ToolSpec
@@ -104,6 +105,12 @@ class SoftwareWorkbench:
 
     def replay(self, *, run_id: str | None = None):
         return ExecutionReplayer().replay(self.log.all(), run_id=run_id)
+
+    def replay_events(self) -> int:
+        return EventReplayDispatcher(self.bus).dispatch(self.log.all())
+
+    async def replay_events_async(self) -> int:
+        return await AsyncEventReplayDispatcher(self.bus).dispatch(self.log.all())
 
     def inspect(self, *, run_id: str | None = None):
         return RunInspector().inspect(self.log.all(), run_id=run_id)

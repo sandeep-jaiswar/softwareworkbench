@@ -55,7 +55,10 @@ class AsyncEventReplayDispatcher:
     async def dispatch(self, events: Iterable[Event]) -> int:
         verified = ExecutionReplayer.verify(events)
         for event in verified:
-            await self.bus.publish_async(event)
+            publish = getattr(self.bus, "publish_async", None) or self.bus.publish
+            result = publish(event)
+            if inspect.isawaitable(result):
+                await result
         return len(verified)
 
 

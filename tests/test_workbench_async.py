@@ -11,3 +11,17 @@ class Provider:
 def test_workbench_exposes_async_execution():
     state = asyncio.run(SoftwareWorkbench(Provider()).run_async("goal"))
     assert state.completed
+
+
+def test_workbench_replays_events_to_async_consumers():
+    async def run():
+        workbench = SoftwareWorkbench(Provider())
+        await workbench.run_async("goal")
+        received = []
+        workbench.bus.subscribe(lambda event: received.append(event))
+        count = await workbench.replay_events_async()
+        return count, received, workbench.log.all()
+
+    count, received, events = asyncio.run(run())
+    assert count == len(events)
+    assert received == list(events)

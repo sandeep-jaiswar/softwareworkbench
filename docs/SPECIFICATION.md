@@ -120,6 +120,7 @@ The runtime must support replay.
 94. The composition API SHALL support replay and inspection by explicit run identity.
 95. Bound tool events SHALL carry the active workbench run identity when one exists.
 96. The composition API SHALL establish run identity before provider execution for in-run tool calls.
+97. The composition API SHALL replay committed events through its synchronous and asynchronous buses.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names
