@@ -52,6 +52,16 @@ def test_relative_event_log_is_resolved_from_config_directory(tmp_path):
     assert config.event_log == str((tmp_path / "var" / "events.jsonl").resolve())
 
 
+def test_reference_configuration_declares_local_provider():
+    from pathlib import Path
+
+    config = WorkbenchConfig.from_toml(Path(__file__).parents[1] / "examples" / "softwareworkbench.toml")
+    assert config.provider_kind == "qwen3"
+    assert config.policy_engine == "fixture"
+    assert config.event_log.endswith("var\\softwareworkbench-events.jsonl") or config.event_log.endswith(
+        "var/softwareworkbench-events.jsonl")
+
+
 def test_toml_config_selects_opa_http_engine(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text('[policy]\nengine = "opa-http"\nendpoint = "http://opa"\npath = "sw/decision"\n', encoding="utf-8")
