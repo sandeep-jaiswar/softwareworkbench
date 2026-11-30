@@ -119,6 +119,7 @@ The runtime must support replay.
 93. TOML configuration SHALL expose the strict policy-version enforcement gate.
 94. The composition API SHALL support replay and inspection by explicit run identity.
 95. Bound tool events SHALL carry the active workbench run identity when one exists.
+96. The composition API SHALL establish run identity before provider execution for in-run tool calls.
 47. Runtime controls SHALL be loadable from TOML without hidden ambient state.
 
 ## Event names

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .controls import TokenBudget, ToolPolicy
+from .controls import RunManifest, TokenBudget, ToolPolicy
 from .events import ExecutionReplayer, InMemoryEventBus
 from .mcp import McpServer
 from .runtime import AgentRuntime, DecisionEngine, EventLog, ImplementationProvider
@@ -60,11 +60,17 @@ class SoftwareWorkbench:
         return self
 
     def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
+        facts = dict(initial_facts or {})
+        budget = self.token_budget or TokenBudget(4096, 1024)
+        self._active_run_id = RunManifest.create(
+            goal, policy_version=self.policy_version,
+            model=self.model_name or type(self.provider).__name__, budget=budget,
+            tools=self.allowed_tools, inputs=facts).run_id
         runtime = AgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
                                model_name=self.model_name, policy_version=self.policy_version,
                                token_budget=self.token_budget, tools=self.allowed_tools,
                                enforce_policy_version=self.enforce_policy_version)
-        state = runtime.run(goal, initial_facts=initial_facts)
+        state = runtime.run(goal, initial_facts=facts)
         self._active_run_id = runtime._run_id
         return state
 
@@ -75,12 +81,18 @@ class SoftwareWorkbench:
         return self.run(specification.purpose, initial_facts=facts)
 
     async def run_async(self, goal: str, *, initial_facts: dict[str, Any] | None = None):
+        facts = dict(initial_facts or {})
+        budget = self.token_budget or TokenBudget(4096, 1024)
+        self._active_run_id = RunManifest.create(
+            goal, policy_version=self.policy_version,
+            model=self.model_name or type(self.provider).__name__, budget=budget,
+            tools=self.allowed_tools, inputs=facts).run_id
         runtime = AsyncAgentRuntime(self.provider, engine=self.engine, log=self.log, bus=self.bus,
                                     model_name=self.model_name, policy_version=self.policy_version,
                                     token_budget=self.token_budget,
                                     enforce_policy_version=self.enforce_policy_version,
                                     tools=self.allowed_tools)
-        state = await runtime.run(goal, initial_facts=initial_facts)
+        state = await runtime.run(goal, initial_facts=facts)
         self._active_run_id = runtime._run_id
         return state
 

@@ -40,6 +40,26 @@ def test_workbench_tool_events_include_active_run_id():
     assert all(event.payload["run_id"] == run_id for event in workbench.log.all()[-2:])
 
 
+def test_in_run_tool_events_are_correlated_before_provider_returns():
+    workbench = None
+
+    class ProviderWithTool:
+        def implement(self, decision):
+            if decision.action == "inspect":
+                workbench.call_tool("echo", {})
+                return {"facts": "seen"}
+            return {"answer": "done"}
+
+    workbench = SoftwareWorkbench(ProviderWithTool(), allowed_tools=("echo",))
+    workbench.register_tool(ToolSpec("echo", "Echo", {
+        "type": "object", "properties": {}, "required": []
+    }, lambda _: "ok"))
+    workbench.run("goal")
+    run_id = workbench.log.all()[0].payload["run_id"]
+    tool_events = [event for event in workbench.log.all() if event.kind.startswith("tool.")]
+    assert tool_events and all(event.payload["run_id"] == run_id for event in tool_events)
+
+
 def test_workbench_normalizes_raw_prompt_before_execution():
     workbench = SoftwareWorkbench(Provider())
     state = workbench.run_prompt("Build an invoice workflow.")
