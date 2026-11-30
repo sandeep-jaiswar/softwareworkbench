@@ -214,7 +214,8 @@ class SoftwareWorkbench:
             provider = VerifiedProvider(provider, self.result_verifier)
             fallbacks = tuple(VerifiedProvider(item, self.result_verifier) for item in fallbacks)
         runtime = AgentRuntime(provider, engine=self.engine, log=self.log, bus=self.bus,
-                               model_name=self.model_name, policy_version=self.policy_version,
+                               model_name=self.model_name or type(self.provider).__name__,
+                               policy_version=self.policy_version,
                                token_budget=self.token_budget, tools=self.allowed_tools,
                                enforce_policy_version=self.enforce_policy_version,
                                fallback_providers=fallbacks,
@@ -269,7 +270,8 @@ class SoftwareWorkbench:
             provider = AsyncVerifiedProvider(provider, self.result_verifier)
             fallbacks = tuple(AsyncVerifiedProvider(item, self.result_verifier) for item in fallbacks)
         runtime = AsyncAgentRuntime(provider, engine=async_engine, log=self.log, bus=self.bus,
-                                    model_name=self.model_name, policy_version=self.policy_version,
+                                    model_name=self.model_name or type(self.provider).__name__,
+                                    policy_version=self.policy_version,
                                     token_budget=self.token_budget,
                                     enforce_policy_version=self.enforce_policy_version,
                                     tools=self.allowed_tools,

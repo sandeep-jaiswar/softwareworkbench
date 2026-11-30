@@ -50,6 +50,16 @@ def test_workbench_result_verification_preserves_provider_identity():
                if event.kind == "effect.succeeded")
 
 
+def test_workbench_verifier_keeps_one_run_id_across_events():
+    from softwareworkbench.verification import ResultVerifier
+
+    workbench = SoftwareWorkbench(Provider(), result_verifier=ResultVerifier({"answer": str}))
+    workbench.run("goal")
+    run_ids = {event.payload["run_id"] for event in workbench.log.all()
+               if "run_id" in event.payload}
+    assert len(run_ids) == 1
+
+
 def test_workbench_binds_tool_events_to_its_log_and_bus():
     workbench = SoftwareWorkbench(Provider(), allowed_tools=("echo",))
     received = []

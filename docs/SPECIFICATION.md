@@ -221,6 +221,8 @@ TOML configuration SHALL expose the bounded self-healing limit as
 The run manifest and run identity SHALL include the configured maximum-attempts
 bound.
 Run inspection SHALL expose the maximum-attempts bound from the manifest.
+Provider wrappers SHALL not change the model identity used to derive workbench
+run IDs or event correlation.
 PROV-O tool success events SHALL include the canonical activity, entity, and
 `prov_o` relations used for the provenance result.
 Direct semantic-tool calls SHALL use the same allow-list and ODRL authorization
