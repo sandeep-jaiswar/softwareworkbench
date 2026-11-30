@@ -35,7 +35,10 @@ class Event:
 
 
 class EventLog:
-    """Append-only in-memory log. Replace with a durable outbox/event store later."""
+    """Thread-safe append-only in-memory log.
+
+    Durable implementations, such as ``JsonlEventLog``, use this contract.
+    """
 
     def __init__(self) -> None:
         self._events: list[Event] = []

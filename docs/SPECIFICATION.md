@@ -217,8 +217,8 @@ Async runs SHALL use the non-blocking adapter for a configured OPA HTTP or CLI e
 
 ## Deferred interfaces
 
-The distributed broker and signed deployment of a verified Rego bundle are separate
-increments. OpenAI and Anthropic adapters are available for implementation effects.
+The distributed broker and signed deployment of a verified Rego bundle remain
+deployment extensions. OpenAI and Anthropic adapters are available for implementation effects.
 Learning proposals are stored and approved explicitly. They must implement this
 contract.
 
