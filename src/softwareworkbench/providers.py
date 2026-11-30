@@ -5,12 +5,37 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 from .runtime import Decision
+from .controls import TokenBudget, estimate_tokens
+import json
 
 
 class AllProvidersFailed(RuntimeError):
     def __init__(self, errors: tuple[str, ...]) -> None:
         super().__init__("all implementation providers failed")
         self.errors = errors
+
+
+class TokenBudgetExceeded(RuntimeError):
+    pass
+
+
+class BudgetedProvider:
+    """Enforce a deterministic approximate token budget around any provider."""
+
+    def __init__(self, provider: Any, budget: TokenBudget) -> None:
+        self.provider = provider
+        self.budget = budget
+
+    def implement(self, decision: Decision) -> dict[str, Any]:
+        request_tokens = estimate_tokens(json.dumps({"action": decision.action,
+                                                      "arguments": decision.arguments}, sort_keys=True))
+        if request_tokens > self.budget.input_tokens:
+            raise TokenBudgetExceeded("input token budget exceeded")
+        result = self.provider.implement(decision)
+        output_tokens = estimate_tokens(json.dumps(result, sort_keys=True))
+        if output_tokens > self.budget.output_tokens:
+            raise TokenBudgetExceeded("output token budget exceeded")
+        return result
 
 
 class FailoverProvider:

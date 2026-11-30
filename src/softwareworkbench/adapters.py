@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from .runtime import Decision
+from .runtime import Decision, ExecutionState
+from .rego import decision_from_result
 
 
 class RunnableProvider:
@@ -32,6 +33,22 @@ class LangChainRunnableProvider(RunnableProvider):
 
 class LangGraphProvider(RunnableProvider):
     """Adapter for a compiled LangGraph graph with the standard ``invoke`` API."""
+
+
+class LangGraphDecisionEngine:
+    """Adapt a compiled LangGraph graph to the deterministic decision boundary."""
+
+    def __init__(self, graph: Any) -> None:
+        self.graph = graph
+
+    def decide(self, state: ExecutionState) -> Decision:
+        output = self.graph.invoke({"goal": state.goal, "facts": state.facts,
+                                    "attempts": state.attempts, "completed": state.completed})
+        if isinstance(output, dict) and isinstance(output.get("decision"), dict):
+            output = output["decision"]
+        if not isinstance(output, dict):
+            raise ValueError("LangGraph decision output must be an object")
+        return decision_from_result(output)
 
 
 class CallableProvider:

@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 from copy import deepcopy
 from typing import Any, Callable, Protocol
+import threading
 from .controls import RunManifest, TokenBudget
 
 
@@ -37,11 +38,13 @@ class EventLog:
 
     def __init__(self) -> None:
         self._events: list[Event] = []
+        self._lock = threading.Lock()
 
     def append(self, event: Event) -> Event:
-        sealed = event.seal(len(self._events) + 1)
-        self._events.append(sealed)
-        return sealed
+        with self._lock:
+            sealed = event.seal(len(self._events) + 1)
+            self._events.append(sealed)
+            return sealed
 
     def all(self) -> tuple[Event, ...]:
         return tuple(self._events)

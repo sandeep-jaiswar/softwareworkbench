@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import threading
 
 from .runtime import Event, EventLog, canonical
 
@@ -19,20 +20,22 @@ class JsonlEventLog(EventLog):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._events: list[Event] = []
+        self._lock = threading.Lock()
         if self.path.exists():
             self._events = self._read()
 
     def append(self, event: Event) -> Event:
-        sealed = event.seal(len(self._events) + 1)
-        record = {"kind": sealed.kind, "payload": sealed.payload,
-                  "sequence": sealed.sequence, "event_id": sealed.event_id}
-        with self.path.open("a", encoding="utf-8") as stream:
-            stream.write(canonical(record) + "\n")
-            stream.flush()
-            import os
-            os.fsync(stream.fileno())
-        self._events.append(sealed)
-        return sealed
+        with self._lock:
+            sealed = event.seal(len(self._events) + 1)
+            record = {"kind": sealed.kind, "payload": sealed.payload,
+                      "sequence": sealed.sequence, "event_id": sealed.event_id}
+            with self.path.open("a", encoding="utf-8") as stream:
+                stream.write(canonical(record) + "\n")
+                stream.flush()
+                import os
+                os.fsync(stream.fileno())
+            self._events.append(sealed)
+            return sealed
 
     def _read(self) -> list[Event]:
         events: list[Event] = []

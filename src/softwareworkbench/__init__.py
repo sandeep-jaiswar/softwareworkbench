@@ -9,12 +9,12 @@ from .learning import LearningDataset, LearningProposalStore
 from .events import ExecutionReplayer, IdempotentConsumer, InMemoryEventBus, JsonlReceiptStore, ReceiptStore
 from .controls import ContextItem, ContextSelector, RunManifest, TokenBudget, ToolPolicy
 from .verification import ResultVerifier, VerifiedProvider
-from .adapters import LangChainRunnableProvider, LangGraphProvider
+from .adapters import LangChainRunnableProvider, LangGraphDecisionEngine, LangGraphProvider
 from .tools import ToolRegistry, ToolResult, ToolSpec
 from .mcp import McpServer
 from .workbench import SoftwareWorkbench
 from .inspection import RunInspector, RunReport
-from .providers import AllProvidersFailed, FailoverProvider
+from .providers import AllProvidersFailed, BudgetedProvider, FailoverProvider, TokenBudgetExceeded
 from .cloudevents import from_cloudevent, to_cloudevent
 from .specification import WorkSpecification, normalize_prompt
 from .semantic import ProvenanceRecord, SemanticToolchain
@@ -25,12 +25,12 @@ __all__ = ["AgentRuntime", "Decision", "Event", "EventLog", "ExecutionState", "J
            "RepairAction", "SelfHealer", "LearningDataset", "LearningProposalStore"]
 __all__ += ["ExecutionReplayer", "IdempotentConsumer", "InMemoryEventBus", "JsonlReceiptStore", "ReceiptStore"]
 __all__ += ["ContextItem", "ContextSelector", "RunManifest", "TokenBudget", "ToolPolicy"]
-__all__ += ["ResultVerifier", "VerifiedProvider", "LangChainRunnableProvider", "LangGraphProvider"]
+__all__ += ["ResultVerifier", "VerifiedProvider", "LangChainRunnableProvider", "LangGraphDecisionEngine", "LangGraphProvider"]
 __all__ += ["ToolRegistry", "ToolResult", "ToolSpec"]
 __all__ += ["McpServer"]
 __all__ += ["SoftwareWorkbench"]
 __all__ += ["RunInspector", "RunReport"]
-__all__ += ["AllProvidersFailed", "FailoverProvider"]
+__all__ += ["AllProvidersFailed", "BudgetedProvider", "FailoverProvider", "TokenBudgetExceeded"]
 __all__ += ["from_cloudevent", "to_cloudevent"]
 __all__ += ["WorkSpecification", "normalize_prompt"]
 __all__ += ["ProvenanceRecord", "SemanticToolchain"]

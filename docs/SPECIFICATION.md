@@ -39,29 +39,32 @@ The runtime must support replay.
 16. A replay SHALL rebuild state without calling a provider or a model.
 17. A provider result SHALL pass its declared schema before state mutation.
 18. LangChain and LangGraph adapters SHALL use their standard `invoke` boundary.
-19. Tools SHALL be registered before use.
-20. Tool calls SHALL pass authorization and input-schema validation.
-21. The tool surface SHALL expose deterministic `list_tools` and `call_tool` operations.
-22. The tool surface SHALL expose JSON-RPC 2.0 MCP methods `server/discover`, `tools/list`, and `tools/call`.
-23. The MCP boundary SHALL support newline-delimited JSON-RPC over standard input and output.
-24. The MCP boundary SHALL return no response for a notification.
-25. The framework SHALL provide one composition API for runtime, tools, MCP, and replay.
-26. The framework SHALL derive a run report from events without model calls.
-27. Offline learning SHALL derive examples from recorded decisions and outcomes.
-28. Learning proposals SHALL contain hashes of their evidence.
-29. Provider failover SHALL use declared order and SHALL not change the decision.
-30. Committed events SHALL map to CloudEvents 1.0 without hidden nondeterministic fields.
-31. A user request SHALL normalize into purpose, inputs, outputs, constraints, acceptance, and unknowns.
-32. The normalized specification SHALL be reviewable before execution.
-33. A run identity SHALL include a canonical fingerprint of its explicit input facts.
-34. Every event SHALL carry its run identity. Replay and inspection SHALL isolate runs.
-35. The framework SHALL expose Pydantic, SHACL, SPARQL, SWRL, ODRL, and PROV-O boundaries.
-36. Missing optional SHACL and SPARQL engines SHALL fail explicitly. They SHALL not silently skip validation.
-37. The built-in SWRL and ODRL subsets SHALL be deterministic and bounded.
-38. Optional integrations SHALL be installable through named package extras.
-39. The framework SHALL expose capability discovery before an integration is used.
-40. Consumers SHALL commit receipts only after successful handling.
-41. Failed handlers SHALL be retryable. Receipt state SHALL support durable reload.
+19. A LangGraph decision adapter SHALL return the same typed decision contract as OPA/Rego.
+20. Tools SHALL be registered before use.
+21. Tool calls SHALL pass authorization and input-schema validation.
+22. The tool surface SHALL expose deterministic `list_tools` and `call_tool` operations.
+23. The tool surface SHALL expose JSON-RPC 2.0 MCP methods `server/discover`, `tools/list`, and `tools/call`.
+24. The MCP boundary SHALL support newline-delimited JSON-RPC over standard input and output.
+25. The MCP boundary SHALL return no response for a notification.
+26. The framework SHALL provide one composition API for runtime, tools, MCP, and replay.
+27. The framework SHALL derive a run report from events without model calls.
+28. Offline learning SHALL derive examples from recorded decisions and outcomes.
+29. Learning proposals SHALL contain hashes of their evidence.
+30. Provider failover SHALL use declared order and SHALL not change the decision.
+31. Committed events SHALL map to CloudEvents 1.0 without hidden nondeterministic fields.
+32. A user request SHALL normalize into purpose, inputs, outputs, constraints, acceptance, and unknowns.
+33. The normalized specification SHALL be reviewable before execution.
+34. A run identity SHALL include a canonical fingerprint of its explicit input facts.
+35. Every event SHALL carry its run identity. Replay and inspection SHALL isolate runs.
+36. The framework SHALL expose Pydantic, SHACL, SPARQL, SWRL, ODRL, and PROV-O boundaries.
+37. Missing optional SHACL and SPARQL engines SHALL fail explicitly. They SHALL not silently skip validation.
+38. The built-in SWRL and ODRL subsets SHALL be deterministic and bounded.
+39. Optional integrations SHALL be installable through named package extras.
+40. The framework SHALL expose capability discovery before an integration is used.
+41. Consumers SHALL commit receipts only after successful handling.
+42. Failed handlers SHALL be retryable. Receipt state SHALL support durable reload.
+43. Event log append SHALL serialize concurrent writers and preserve sequence integrity.
+44. Providers SHALL support deterministic input and output token-budget enforcement.
 
 ## Event names
 
@@ -109,6 +112,8 @@ Replay and inspection select the latest run by default or an explicit run ID.
 SWRL inference, ODRL authorization, and PROV-O-compatible provenance records.
 The framework includes bounded SWRL-style inference and ODRL-style authorization.
 Receipt stores commit only after successful consumer handling and support JSONL reload.
+In-memory and JSONL event logs serialize concurrent appends.
+`BudgetedProvider` enforces approximate deterministic token limits around providers.
 Package extras install LangChain, LangGraph, semantic engines, and DSPy.
 Capability discovery reports which optional engines are available.
 
