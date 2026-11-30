@@ -46,3 +46,16 @@ def test_fixture_engine_uses_configured_attempt_bound():
     facts = {"observed": True}
     assert engine.decide(ExecutionState("g", facts, attempts=3)).action == "implement"
     assert engine.decide(ExecutionState("g", facts, attempts=5)).action == "repair"
+
+
+def test_opa_cli_uses_engine_retry_bound_for_unmanaged_state():
+    class Completed:
+        stdout = json.dumps({"result": [{"expressions": [{"value": {
+            "action": "finish", "arguments": {}, "rationale": "done",
+            "policy_version": "rego-v1"}}]}]})
+
+    captured = []
+    engine = OpaCliDecisionEngine("policy.rego", max_attempts=7,
+                                  runner=lambda command, **kwargs: (captured.append(kwargs) or Completed()))
+    engine.decide(ExecutionState("goal"))
+    assert json.loads(captured[0]["input"])["max_attempts"] == 7

@@ -64,7 +64,7 @@ class ExecutionState:
     token_budget: TokenBudget = field(default_factory=lambda: TokenBudget(4096, 1024))
     tools: tuple[str, ...] = ()
     policy_version: str = "rego-v1"
-    max_attempts: int = 3
+    max_attempts: int | None = None
 
 
 def state_input(state: ExecutionState) -> dict[str, Any]:
@@ -72,7 +72,7 @@ def state_input(state: ExecutionState) -> dict[str, Any]:
     return {"goal": state.goal, "facts": deepcopy(state.facts), "attempts": state.attempts,
             "completed": state.completed,
             "policy_version": state.policy_version,
-            "max_attempts": state.max_attempts,
+            "max_attempts": state.max_attempts if state.max_attempts is not None else 3,
             "token_budget": {"input": state.token_budget.input_tokens,
                              "output": state.token_budget.output_tokens},
             "tools": sorted(set(state.tools))}

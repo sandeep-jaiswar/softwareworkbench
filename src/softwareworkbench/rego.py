@@ -72,7 +72,8 @@ class OpaHttpDecisionEngine:
 
     def decide(self, state: ExecutionState) -> Decision:
         decision_input = state_input(state)
-        decision_input["max_attempts"] = self.max_attempts
+        decision_input["max_attempts"] = (state.max_attempts
+                                           if state.max_attempts is not None else self.max_attempts)
         payload = json.dumps({"input": decision_input},
                              sort_keys=True).encode()
         raw = self.transport(f"{self.endpoint}/v1/data/{self.policy_path}", payload)
@@ -101,7 +102,8 @@ class OpaCliDecisionEngine:
         if self.expected_digest is not None:
             RegoBundle(self.policy_file).verify(self.expected_digest)
         input_data = state_input(state)
-        input_data["max_attempts"] = self.max_attempts
+        input_data["max_attempts"] = (state.max_attempts
+                                       if state.max_attempts is not None else self.max_attempts)
         completed = self.runner([self.binary, "eval", "--format=json", "--data", self.policy_file,
                                  "--stdin-input", self.query], input=json.dumps(input_data),
                                 capture_output=True, text=True, check=True)
@@ -131,7 +133,9 @@ class AsyncOpaHttpDecisionEngine:
         )
         if is_async_transport:
             decision_input = state_input(state)
-            decision_input["max_attempts"] = self.engine.max_attempts
+            decision_input["max_attempts"] = (state.max_attempts
+                                               if state.max_attempts is not None
+                                               else self.engine.max_attempts)
             payload = json.dumps({"input": decision_input},
                                  sort_keys=True).encode()
             raw = self.transport(f"{self.endpoint}/v1/data/{self.policy_path}", payload)
