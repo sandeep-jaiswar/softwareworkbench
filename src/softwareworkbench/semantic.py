@@ -51,7 +51,7 @@ class SemanticToolchain:
 
     def register_model(self, name: str, model: Any) -> None:
         """Register a stable name for a Pydantic-compatible model."""
-        if not name or name in self._models:
+        if not isinstance(name, str) or not name or name in self._models:
             raise ValueError(f"invalid or duplicate semantic model: {name}")
         self._models[name] = model
 
@@ -65,7 +65,7 @@ class SemanticToolchain:
 
     def register_graph(self, name: str, graph: Any) -> None:
         """Register a stable name for an RDF graph used by SHACL or SPARQL."""
-        if not name or name in self._graphs:
+        if not isinstance(name, str) or not name or name in self._graphs:
             raise ValueError(f"invalid or duplicate semantic graph: {name}")
         self._graphs[name] = graph
 
@@ -93,7 +93,8 @@ class SemanticToolchain:
                 self._resolve_graph(arguments["shapes_graph"]), **arguments.get("options", {})),
             "sparql.query": lambda: self.sparql(
                 self._resolve_graph(arguments["graph"]), arguments["query"]),
-            "swrl.infer": lambda: self.swrl_infer(arguments["graph"], arguments["rules"]),
+            "swrl.infer": lambda: self.swrl_infer(
+                self._resolve_graph(arguments["graph"]), arguments["rules"]),
             "odrl.authorize": lambda: self.odrl_authorize(arguments["request"], arguments["policy"]),
             "prov-o.provenance": lambda: self.provenance(arguments["activity"], arguments["payload"]),
         }
@@ -130,7 +131,9 @@ class SemanticToolchain:
             raise TypeError("graph must provide the RDFLib query method")
         return query_method(query)
 
-    def swrl_infer(self, graph: Any, rules: Any) -> Any:
+    def swrl_infer(self, graph: Any, rules: Any, *, max_rounds: int = 16) -> Any:
+        if self._swrl is apply_swrl:
+            return self._swrl(graph, rules, max_rounds=max_rounds)
         return self._swrl(graph, rules)
 
     def odrl_authorize(self, request: Any, policy: Any) -> bool:

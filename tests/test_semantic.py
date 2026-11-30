@@ -41,6 +41,21 @@ def test_builtin_swrl_and_odrl_subsets_work_without_optional_engines():
         "prohibition": [{"action": "read", "subject": "agent"}]}) is False
 
 
+def test_builtin_semantic_rules_reject_malformed_unbounded_inputs():
+    with pytest.raises(ValueError, match="max_rounds"):
+        SemanticToolchain().swrl_infer({}, [], max_rounds=0)
+    with pytest.raises(TypeError, match="ODRL permission"):
+        SemanticToolchain().odrl_authorize({}, {"permission": {}})
+
+
+def test_registered_graph_names_are_resolved_for_swrl_calls():
+    toolchain = SemanticToolchain(graphs={"facts": {"role": "admin"}})
+    assert toolchain.call("swrl.infer", {
+        "graph": "facts",
+        "rules": [{"if": {"role": "admin"}, "then": {"can_read": True}}],
+    }) == {"role": "admin", "can_read": True}
+
+
 def test_invalid_odrl_result_is_explicit():
     with pytest.raises(TypeError, match="bool"):
         SemanticToolchain(odrl=lambda request, policy: "maybe").odrl_authorize({}, {})
