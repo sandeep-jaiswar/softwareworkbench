@@ -68,6 +68,30 @@ class ToolRegistry:
                 except RuntimeError:
                     result.close()
 
+    @staticmethod
+    def _event_value(value: Any) -> Any:
+        if value is None or isinstance(value, (str, int, float, bool)):
+            return value
+        if isinstance(value, dict):
+            return {str(key): ToolRegistry._event_value(item)
+                    for key, item in sorted(value.items(), key=lambda item: str(item[0]))}
+        if isinstance(value, (list, tuple)):
+            return [ToolRegistry._event_value(item) for item in value]
+        dumper = getattr(value, "model_dump", None) or getattr(value, "dict", None)
+        if callable(dumper):
+            try:
+                return ToolRegistry._event_value(dumper(mode="json"))
+            except TypeError:
+                return ToolRegistry._event_value(dumper())
+        serializer = getattr(value, "serialize", None)
+        if callable(serializer):
+            try:
+                serialized = serializer(format="json")
+            except (TypeError, ValueError):
+                serialized = serializer()
+            return serialized.decode() if isinstance(serialized, bytes) else str(serialized)
+        return {"type": f"{type(value).__module__}.{type(value).__qualname__}"}
+
     async def _emit_async(self, kind: str, payload: dict[str, Any]) -> None:
         if self.event_sink is not None:
             result = self.event_sink(Event(kind, payload))
@@ -114,7 +138,7 @@ class ToolRegistry:
             raise PermissionError(f"ODRL policy denied tool: {name}")
 
     def call_tool(self, name: str, arguments: dict[str, Any]) -> ToolResult:
-        self._emit("tool.called", {"name": name, "arguments": arguments})
+        self._emit("tool.called", {"name": name, "arguments": self._event_value(arguments)})
         try:
             self.authorize(name, arguments)
             spec = self._tools[name]
@@ -135,7 +159,9 @@ class ToolRegistry:
         """Call a registered tool while awaiting an async handler when needed."""
         import asyncio
 
-        await self._emit_async("tool.called", {"name": name, "arguments": arguments})
+        await self._emit_async("tool.called", {
+            "name": name, "arguments": self._event_value(arguments),
+        })
         try:
             await self.authorize_async(name, arguments)
             spec = self._tools[name]

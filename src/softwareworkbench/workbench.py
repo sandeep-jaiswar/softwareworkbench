@@ -92,14 +92,28 @@ class SoftwareWorkbench:
     @staticmethod
     def _semantic_tool_output(result: Any) -> Any:
         """Keep registered-tool results canonical without changing direct APIs."""
+        if result is None or isinstance(result, (str, int, float, bool)):
+            return result
+        if isinstance(result, dict):
+            return {str(key): SoftwareWorkbench._semantic_tool_output(value)
+                    for key, value in sorted(result.items(), key=lambda item: str(item[0]))}
+        if isinstance(result, (list, tuple)):
+            return [SoftwareWorkbench._semantic_tool_output(value) for value in result]
         if hasattr(result, "prov_o") and hasattr(result, "activity"):
             return {"activity": result.activity, "entity": result.entity,
                     "generated_by": result.generated_by, "prov_o": result.prov_o()}
         if hasattr(result, "model_dump"):
             return result.model_dump(mode="json")
+        serializer = getattr(result, "serialize", None)
+        if callable(serializer):
+            try:
+                serialized = serializer(format="json")
+            except (TypeError, ValueError):
+                serialized = serializer()
+            return serialized.decode() if isinstance(serialized, bytes) else str(serialized)
         if hasattr(result, "__dataclass_fields__"):
             from dataclasses import asdict
-            return asdict(result)
+            return SoftwareWorkbench._semantic_tool_output(asdict(result))
         return result
 
     def _record_tool_event(self, event: Any) -> None:

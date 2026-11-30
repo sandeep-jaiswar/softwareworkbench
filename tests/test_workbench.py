@@ -181,6 +181,24 @@ def test_provenance_tool_commits_prov_o_record():
     assert event.payload["provenance"]["prov_o"]
 
 
+def test_semantic_rdf_results_are_serialized_for_registered_tools():
+    from softwareworkbench.semantic import SemanticToolchain
+
+    class Graph:
+        def serialize(self, format="json"):
+            return "<urn:result> <urn:ok> true ."
+
+    semantic = SemanticToolchain(shacl=lambda data, **kwargs: (True, Graph(), "valid"))
+    workbench = SoftwareWorkbench(Provider(), semantic=semantic,
+                                  allowed_tools=("shacl.validate",))
+    result = workbench.call_tool("shacl.validate", {
+        "data_graph": Graph(), "shapes_graph": Graph(),
+    })
+    assert result.ok
+    assert result.output[0] is True
+    assert result.output[1] == "<urn:result> <urn:ok> true ."
+
+
 def test_semantic_tool_failures_are_committed():
     workbench = SoftwareWorkbench(Provider())
     try:

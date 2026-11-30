@@ -238,6 +238,10 @@ Asynchronous ODRL authorization SHALL offload synchronous policy engines from th
 event loop.
 Validated Pydantic tool outputs SHALL serialize through their model dump before
 canonicalization and event publication.
+Registered SHACL and SPARQL results SHALL serialize RDF/result objects into a
+deterministic JSON-compatible representation before publication.
+Tool lifecycle events SHALL use a deterministic JSON-compatible projection of
+arguments without changing the arguments passed to the handler.
 The `normalize_prompt` function creates a reviewable controlled-language work specification.
 The run manifest includes an input fingerprint so different inputs cannot share a run identity.
 Replay and inspection select the latest run by default or an explicit run ID.
