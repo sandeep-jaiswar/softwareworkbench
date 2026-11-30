@@ -63,6 +63,25 @@ def test_toml_config_rejects_incomplete_opa_cli_config():
         raise AssertionError("incomplete OPA CLI configuration was accepted")
 
 
+def test_toml_config_constructs_qwen_provider_without_credentials(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text('[runtime]\nmodel = "Qwen/Qwen3-8B"\n[provider]\nkind = "qwen3"\nbase_url = "http://qwen"\n', encoding="utf-8")
+    config = WorkbenchConfig.from_toml(path)
+    workbench = SoftwareWorkbench.from_config(None, config)
+    assert workbench.provider.__class__.__name__ == "Qwen3Provider"
+
+
+def test_toml_config_requires_named_api_key_environment_variable(monkeypatch):
+    config = WorkbenchConfig(provider_kind="openai", provider_api_key_env="SW_TEST_KEY")
+    monkeypatch.delenv("SW_TEST_KEY", raising=False)
+    try:
+        SoftwareWorkbench.from_config(None, config)
+    except ValueError as error:
+        assert "SW_TEST_KEY" in str(error)
+    else:
+        raise AssertionError("missing provider credential was accepted")
+
+
 def test_configured_opa_http_is_non_blocking_for_async_runs():
     import asyncio
     import json

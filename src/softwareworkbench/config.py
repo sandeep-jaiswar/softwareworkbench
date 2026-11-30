@@ -25,6 +25,9 @@ class WorkbenchConfig:
     opa_query: str = "data.softwareworkbench.decision.decision"
     opa_binary: str = "opa"
     opa_expected_digest: str | None = None
+    provider_kind: str = "custom"
+    provider_base_url: str | None = None
+    provider_api_key_env: str | None = None
 
     @classmethod
     def from_toml(cls, path: str | Path) -> "WorkbenchConfig":
@@ -34,6 +37,7 @@ class WorkbenchConfig:
         tools = tuple(sorted(set(runtime.get("tools", []))))
         event_log = runtime.get("event_log")
         policy = data.get("policy", {})
+        provider = data.get("provider", {})
         return cls(
             model=str(runtime.get("model", cls.model)),
             policy_version=str(runtime.get("policy_version", cls.policy_version)),
@@ -49,6 +53,9 @@ class WorkbenchConfig:
             opa_query=str(policy.get("query", cls.opa_query)),
             opa_binary=str(policy.get("binary", cls.opa_binary)),
             opa_expected_digest=str(policy["expected_digest"]) if "expected_digest" in policy else None,
+            provider_kind=str(provider.get("kind", cls.provider_kind)),
+            provider_base_url=str(provider["base_url"]) if "base_url" in provider else None,
+            provider_api_key_env=str(provider["api_key_env"]) if "api_key_env" in provider else None,
         )
 
     @property

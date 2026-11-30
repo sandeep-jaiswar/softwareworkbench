@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import os
 from contextvars import ContextVar
 from typing import Any
 
@@ -15,6 +16,9 @@ from .runtime import AgentRuntime, DecisionEngine, Event, EventLog, Implementati
 from .storage import JsonlEventLog
 from .rego import (AsyncOpaCliDecisionEngine, AsyncOpaHttpDecisionEngine,
                    OpaCliDecisionEngine, OpaHttpDecisionEngine)
+from .qwen import Qwen3Provider, SglangQwen3Provider, VllmQwen3Provider
+from .openai import OpenAIProvider
+from .anthropic import AnthropicProvider
 from .tools import ToolRegistry, ToolSpec
 from .inspection import RunInspector
 from .learning import DspyOfflineLearner, LearningDataset
@@ -64,9 +68,37 @@ class SoftwareWorkbench:
         return self.bus.publish_async(committed)
 
     @classmethod
-    def from_config(cls, provider: ImplementationProvider, config: WorkbenchConfig,
+    def from_config(cls, provider: ImplementationProvider | None, config: WorkbenchConfig,
                     *, engine: DecisionEngine | None = None, log: EventLog | None = None,
                     semantic: SemanticToolchain | None = None) -> "SoftwareWorkbench":
+        configured_provider = provider
+        if configured_provider is None:
+            kind = config.provider_kind
+            if kind in {"qwen3", "vllm-qwen3", "sglang-qwen3"}:
+                if not config.provider_base_url:
+                    raise ValueError(f"{kind} provider requires provider.base_url")
+                provider_types = {
+                    "qwen3": Qwen3Provider,
+                    "vllm-qwen3": VllmQwen3Provider,
+                    "sglang-qwen3": SglangQwen3Provider,
+                }
+                configured_provider = provider_types[kind](config.provider_base_url, config.model,
+                                                           budget=config.token_budget)
+            elif kind in {"openai", "anthropic"}:
+                if not config.provider_api_key_env:
+                    raise ValueError(f"{kind} provider requires provider.api_key_env")
+                api_key = os.environ.get(config.provider_api_key_env)
+                if not api_key:
+                    raise ValueError(f"environment variable is not set: {config.provider_api_key_env}")
+                provider_type = OpenAIProvider if kind == "openai" else AnthropicProvider
+                kwargs = {"api_key": api_key, "model": config.model, "budget": config.token_budget}
+                if config.provider_base_url:
+                    kwargs["base_url"] = config.provider_base_url
+                configured_provider = provider_type(**kwargs)
+            elif kind != "custom":
+                raise ValueError(f"unknown provider: {kind}")
+            else:
+                raise ValueError("provider is required when provider.kind is custom")
         configured_log = log
         if configured_log is None and config.event_log is not None:
             configured_log = JsonlEventLog(config.event_log)
@@ -83,7 +115,7 @@ class SoftwareWorkbench:
                 expected_digest=config.opa_expected_digest)
         elif configured_engine is None and config.policy_engine != "fixture":
             raise ValueError(f"unknown policy engine: {config.policy_engine}")
-        return cls(provider, engine=configured_engine, log=configured_log, model_name=config.model,
+        return cls(configured_provider, engine=configured_engine, log=configured_log, model_name=config.model,
                    policy_version=config.policy_version, token_budget=config.token_budget,
                    allowed_tools=config.tools, semantic=semantic,
                    enforce_policy_version=config.enforce_policy_version)
