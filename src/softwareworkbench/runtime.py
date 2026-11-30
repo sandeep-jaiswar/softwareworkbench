@@ -197,7 +197,7 @@ class AgentRuntime:
                     raise TypeError("provider result must be an object")
                 canonical(result)
                 usage = getattr(self.provider, "last_usage", None)
-                effect = {"action": decision.action, "result": result}
+                effect = {"action": decision.action, "provider": type(self.provider).__name__, "result": result}
                 if usage is not None and hasattr(usage, "as_dict"):
                     effect["usage"] = usage.as_dict()
                 self._emit(Event("effect.succeeded", effect))
@@ -207,7 +207,9 @@ class AgentRuntime:
                     state.completed = True
             except Exception as exc:  # boundary: failure becomes data, then bounded repair
                 state.attempts += 1
-                self._emit(Event("effect.failed", {"action": decision.action, "error": type(exc).__name__}))
+                self._emit(Event("effect.failed", {"action": decision.action,
+                                                     "provider": type(self.provider).__name__,
+                                                     "error": type(exc).__name__}))
                 repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
                 self._emit(Event("run.repair_requested", {
                     "attempt": state.attempts,

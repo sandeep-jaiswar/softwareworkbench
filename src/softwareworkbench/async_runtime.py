@@ -115,7 +115,7 @@ class AsyncAgentRuntime:
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)
-                effect = {"action": decision.action, "result": result}
+                effect = {"action": decision.action, "provider": type(self.provider).__name__, "result": result}
                 usage = getattr(self.provider, "last_usage", None)
                 if usage is not None and hasattr(usage, "as_dict"):
                     effect["usage"] = usage.as_dict()
@@ -126,7 +126,9 @@ class AsyncAgentRuntime:
                     state.completed = True
             except Exception as exc:
                 state.attempts += 1
-                await self._emit(Event("effect.failed", {"action": decision.action, "error": type(exc).__name__}))
+                await self._emit(Event("effect.failed", {"action": decision.action,
+                                                          "provider": type(self.provider).__name__,
+                                                          "error": type(exc).__name__}))
                 repair = self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts))
                 await self._emit(Event("run.repair_requested", {"attempt": state.attempts,
                                                                   "reason": type(exc).__name__, "action": repair.name}))

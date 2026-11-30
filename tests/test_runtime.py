@@ -71,6 +71,10 @@ def test_switch_provider_repair_rotates_to_declared_fallback():
     state = runtime.run("goal")
     assert state.completed
     assert any(event.payload.get("action") == "switch_provider" for event in runtime.log.all())
+    assert [event.payload["provider"] for event in runtime.log.all()
+            if event.kind == "effect.failed"] == ["Primary"]
+    assert [event.payload["provider"] for event in runtime.log.all()
+            if event.kind == "effect.succeeded"] == ["Fallback", "Fallback"]
 
 
 def test_jsonl_log_reloads_and_verifies_integrity(tmp_path):
