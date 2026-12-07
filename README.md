@@ -1,208 +1,241 @@
 # SoftwareWorkbench
 
-SoftwareWorkbench is a deterministic, event-driven runtime for agentic workflows.
-It separates **decision** from **implementation**:
+SoftwareWorkbench is a Python runtime for building reliable, auditable agentic
+workflows.
 
-- OPA/Rego (the decision engine) selects the next typed action from explicit state.
-- A provider (OpenAI, Anthropic, or a test double) implements that action.
-- An append-only event log records every input, decision, effect, failure, and repair.
+It separates three concerns:
 
-## In simple terms
+1. A decision engine selects the next typed action.
+2. A provider or registered tool performs that action.
+3. The runtime validates and records the result in an append-only event stream.
 
-SoftwareWorkbench is a safety and reliability layer for AI agents.
+This makes AI-assisted workflows easier to test, inspect, replay, secure, and
+recover. SoftwareWorkbench is a developer framework, not a standalone end-user
+application.
 
-An AI agent is a program that can make decisions and perform tasks. For example, an
-agent might read an invoice, check its fields, calculate the total, and approve it
-or send it for human review. SoftwareWorkbench helps keep this process controlled,
-visible, and easy to understand.
+## Why use it?
 
-It is a developer framework, not a ready-made end-user application. Developers use
-it to build AI workflows that need more trust and control than a normal chatbot.
+AI agents can call the wrong tool, return malformed data, fail halfway through a
+workflow, or make decisions that are difficult to explain later. SoftwareWorkbench
+adds explicit boundaries around those operations:
 
-## Why this project exists
+- registered tools must pass an allow-list before execution;
+- decisions contain an action, arguments, rationale, and policy version;
+- provider results can be checked against a declared contract;
+- failures can be retried or sent to a bounded fallback;
+- committed events are ordered, hashed, correlated, and replayable;
+- secret-shaped values are redacted before persistence or hashing;
+- learning proposals require explicit approval before adoption.
 
-AI agents are useful, but they can also make different decisions each time, call the
-wrong tool, return incorrect data, fail halfway through a task, or make it difficult
-to understand what happened. These problems matter when an agent handles invoices,
-payments, customer records, business operations, or other important work.
+## Architecture
 
-SoftwareWorkbench gives the agent clear boundaries. A policy selects the next action,
-an approved provider or tool performs that action, and the result is checked before
-it changes the workflow.
+```text
+user prompt
+    -> WorkSpecification
+    -> RunManifest
+    -> decision engine
+       (OPA/Rego, LangChain, LangGraph, or custom)
+    -> typed Decision
+    -> registered tool or implementation provider
+    -> result verification
+    -> append-only EventLog
+    -> event bus / CloudEvents / replay / inspection
+```
 
-## How it works
+The core runtime does not require a model account or a network connection. Model
+providers and framework integrations sit at the edge of the system.
 
-The framework separates two responsibilities:
+### Decision versus implementation
 
-1. **Decision:** A policy decides what should happen next, such as “calculate the
-   invoice total.” OPA/Rego, LangChain, LangGraph, and other decision engines can be
-   used at this boundary.
-2. **Implementation:** A provider or registered tool performs the action. The agent
-   does not get unlimited control over the entire system.
+The decision engine answers: "What should happen next?"
 
-Every important step is recorded in an append-only event history. This history works
-like a security camera and a diary combined. It records the request, decision,
-reason, tool or provider, result, failure, retry, and final outcome.
+The provider or tool answers: "How is that action performed?"
 
-The history can be replayed later without calling the AI model again. This helps with
-testing, debugging, audits, and investigating failures.
+For example, a policy may return:
 
-## Vision
+```python
+{
+    "action": "tool",
+    "arguments": {
+        "name": "invoice.calculate",
+        "arguments": {"quantity": 4, "unit_price": 125.0},
+    },
+    "rationale": "Calculate the invoice total.",
+    "policy_version": "invoice-policy-v1",
+}
+```
 
-The project aims to make AI agents dependable enough for serious business use.
+The runtime authorizes the tool, executes it, validates the result, updates state,
+and records the lifecycle events.
 
-In short:
+## Installation
 
-> AI should be allowed to help, while important actions remain controlled, visible,
-> testable, and recoverable.
+SoftwareWorkbench requires Python 3.11 or newer.
 
-SoftwareWorkbench combines the flexibility of AI with the safety practices of
-traditional software systems. Workflows should be predictable, explainable,
-auditable, secure, and able to recover from known failures.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
 
-## Main advantages
+Optional integrations can be installed with extras:
 
-- **Safety:** Tools must be registered and authorized before they can be used.
-- **Explainability:** Decisions include a rationale and are recorded in the event log.
-- **Replay:** A run can be reconstructed without calling the model or provider again.
-- **Controlled recovery:** Known failures can be retried or sent to a declared fallback,
-  within a fixed attempt limit.
-- **Validation:** Incorrect, incomplete, or unexpected results can be rejected before
-  they change the workflow.
-- **Provider flexibility:** The framework supports OpenAI-compatible models,
-  Anthropic, Qwen3, LangChain, LangGraph, and OPA/Rego.
-- **Offline testing:** The core runtime can be tested without network access or model
-  credentials.
-- **Human-controlled learning:** Improvement proposals can be created from past runs,
-  but they need explicit approval before they are accepted.
-- **Privacy-aware records:** Secret-shaped values are redacted before events are
-  stored or hashed.
+```powershell
+python -m pip install -e ".[langchain]"
+python -m pip install -e ".[langgraph]"
+python -m pip install -e ".[semantic]"
+python -m pip install -e ".[all]"
+```
 
-## Example: invoice processing
+## Quick start
 
-The included invoice example shows the idea in a small workflow. It can:
+Run the test suite:
 
-- Check whether an invoice is valid.
-- Calculate its subtotal, tax, and total.
-- Approve invoices below a limit.
-- Send expensive invoices for review.
-- Reject invalid invoices.
-- Retry a temporary system failure.
-- Produce an analytics report.
+```powershell
+python -m pytest
+```
 
-Think of an AI agent as a clever employee. SoftwareWorkbench is the company’s set of
-rules and records around that employee: policies are the rules, tools are approved
-equipment, validation is quality checking, event logs are the audit diary, and replay
-is reviewing what happened. The agent can work quickly, but it cannot secretly change
-the rules or use anything without permission.
+Inspect available integrations and normalize a prompt:
+
+```powershell
+softwareworkbench capabilities
+softwareworkbench specify "Build an invoice workflow."
+
+# Equivalent module form:
+python -m softwareworkbench capabilities
+```
+
+## Examples
+
+### Invoice workflow
+
+The local invoice example validates invoices, calculates totals, applies an approval
+threshold, retries a simulated transient failure, replays each run, and writes an
+analytics dashboard.
+
+```powershell
+$env:PYTHONPATH = "src"
+python examples\invoice_workflow_demo.py
+```
+
+The generated dashboard is written to `build/invoice-analytics.html`.
 
 ### Browser game showcase
 
-The Chrome Dino example demonstrates the same runtime controlling a real-time browser
-workflow. The browser sends obstacle state to `DinoPolicy`; SoftwareWorkbench selects
-an authorized `game.jump` or `game.stall` tool, records the decision, and returns the
+The Chrome Dino example uses the same runtime to control a real-time browser loop.
+The browser sends obstacle state to `DinoPolicy`; SoftwareWorkbench selects an
+authorized `game.jump` or `game.stall` tool, records the decision, and returns the
 command to the game.
 
 <video controls width="900">
   <source src="https://raw.githubusercontent.com/sandeep-jaiswar/softwareworkbench/production/docs/assets/chrome-dino-session.mp4" type="video/mp4">
 </video>
 
-[▶ Play the recorded Dino session](https://raw.githubusercontent.com/sandeep-jaiswar/softwareworkbench/production/docs/assets/chrome-dino-session.mp4)
+[Play the recorded Dino session](https://raw.githubusercontent.com/sandeep-jaiswar/softwareworkbench/production/docs/assets/chrome-dino-session.mp4)
 
-Run it locally with:
-
-```powershell
-python examples/chrome_dino_game.py
-```
-
-Then open `http://127.0.0.1:8765`. The Playwright recording helper is
-[`examples/record_dino_session.cjs`](examples/record_dino_session.cjs).
-
-The kernel has no mandatory model dependency. LangChain and LangGraph adapters belong
-at the edge, so replay and tests do not require a network or a model account.
-
-## Quick start
+Run the game locally:
 
 ```powershell
-python -m pytest
+$env:PYTHONPATH = "src"
+python examples\chrome_dino_game.py
 ```
 
-The initial slice is intentionally small: typed events, canonical hashing, an
-OPA/Rego policy, Qwen3 provider adapters, offline learning proposals, and bounded
-self-healing.
+Open `http://127.0.0.1:8765` and press `Space` to start. The Playwright recording
+helper is [`examples/record_dino_session.cjs`](examples/record_dino_session.cjs).
 
-Event delivery is at-least-once by design. Consumers use receipt-based idempotency,
-and execution state can be rebuilt from the committed event stream without model
-or provider calls.
+## Integrations
 
-Each run emits a deterministic manifest with its Rego policy version, model,
-token budget, authorized tools, and stable run ID.
+### OPA and Rego
 
-LangChain Runnables and compiled LangGraph graphs can be used as implementation
-providers. A `ResultVerifier` can reject missing, unexpected, or incorrectly typed
-fields before provider output changes execution state.
+Use a local OPA CLI or an OPA HTTP service as the decision authority:
 
-Tools use a controlled registry with deterministic `list_tools` and `call_tool`
-operations. Each tool has an explicit schema and must pass the runtime allow-list
-before execution.
+```python
+from softwareworkbench import SoftwareWorkbench
 
-Every workbench also registers the built-in semantic tools for Pydantic, SHACL,
-SPARQL, SWRL, ODRL, and PROV-O. Add their stable names to `runtime.tools` to
-authorize them through the same registry and MCP boundary.
-Use `register_pydantic_model(name, model)` and `register_semantic_graph(name,
-graph)` when serialized tool calls need stable references to local models or RDF
-graphs.
-OPA decisions can invoke an authorized registered tool with action `tool` and
-arguments `{"name": "...", "arguments": {...}}`; the result becomes a fact only
-after the tool lifecycle succeeds.
-
-Application code can use `SoftwareWorkbench` to compose the provider, Rego engine,
-event log, tools, MCP server, and replay support behind one framework API.
-Use `SoftwareWorkbench.from_langchain()` or `.from_langgraph()` for first-class
-decision composition with either ecosystem.
-Use `SoftwareWorkbench.from_opa_http()` or `.from_opa_cli()` for first-class
-OPA/Rego decision composition.
-Use `connect_cloud_events()` to attach a CloudEvents 1.0 sink to the committed
-event bus.
-Pass `result_verifier=ResultVerifier(...)` to enforce the provider result contract
-for the workbench and all declared fallback providers.
-Pass `context_items=(...)` to `run()` or `run_async()` to select deterministic,
-priority-ordered context under the configured input-token budget.
-Pass `odrl_policies={...}` to bind ODRL authorization to registered tools.
-Use `propose_learning_async()` and `approve_learning_async()` when learning
-operations run inside an event loop.
-Use `export_learning_dataset(path)` to write a durable, integrity-checked
-versioned dataset for offline DSPy optimization.
-The configuration factory accepts the same fallback, verification, and ODRL
-controls as direct construction.
-TOML deployments can declare policies under `[odrl.policies.<tool>]` and use
-provider kinds `qwen3`, `vllm`, or `sglang`.
-Set `runtime.max_attempts` to bound self-healing retries.
-
-Use `normalize_prompt()` to turn an unstructured request into a reviewable work
-specification before execution. The result includes deterministic review notes for
-vague terms, overlong purposes, and multiple actions; the original purpose is not
-silently rewritten.
-
-```powershell
-softwareworkbench capabilities
-softwareworkbench specify "Build an invoice workflow."
-# Equivalent module form:
-python -m softwareworkbench capabilities
+workbench = SoftwareWorkbench.from_opa_cli(
+    provider,
+    "policies/default.rego",
+)
 ```
 
-Runtime controls can be loaded from [`examples/softwareworkbench.toml`](examples/softwareworkbench.toml)
-with `WorkbenchConfig.from_toml()` and `SoftwareWorkbench.from_config()`. The same
-configuration can select a durable JSONL event log and an OPA HTTP or CLI policy
-engine, and can construct a local Qwen3-compatible provider without hosted credentials.
+### LangChain and LangGraph
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for component ownership,
-execution flow, invariants, and deployment profiles.
+LangChain Runnables and compiled LangGraph graphs can provide the decision boundary
+through their standard `invoke` or `ainvoke` methods:
 
-### Optional Rust decision-model bridge
+```python
+workbench = SoftwareWorkbench.from_langchain(provider, runnable)
+workbench = SoftwareWorkbench.from_langgraph(provider, compiled_graph)
+```
 
-The Rust model in `D:\decision-model` can be used as an opt-in probabilistic
-decision engine through its persistent JSONL bridge. Build it first:
+The adapters normalize framework output into the same typed decision contract used
+by OPA/Rego. The core runtime still owns authorization, validation, event logging,
+retries, and replay.
+
+### Providers
+
+The package includes boundaries for OpenAI-compatible APIs, Anthropic, Qwen3,
+vLLM, SGLang, LangChain Runnables, LangGraph graphs, and test doubles. The kernel
+does not require any particular provider.
+
+### Tools and MCP
+
+Tools are registered with an explicit schema and authorized through the same
+runtime boundary used by MCP operations:
+
+```python
+workbench.register_tool(tool_spec)
+result = workbench.call_tool("invoice.calculate", arguments)
+```
+
+The built-in semantic tool names cover Pydantic, SHACL, SPARQL, SWRL, ODRL, and
+PROV-O when their optional dependencies are available.
+
+### Events, replay, and CloudEvents
+
+Use an in-memory or JSONL event log, subscribe consumers to the event bus, replay a
+completed run without calling the model again, or attach a CloudEvents 1.0 sink.
+At-least-once delivery is intentional; consumers should use receipt-based
+idempotency.
+
+## Configuration
+
+Runtime controls can be loaded from
+[`examples/softwareworkbench.toml`](examples/softwareworkbench.toml):
+
+```python
+from softwareworkbench import SoftwareWorkbench, WorkbenchConfig
+
+config = WorkbenchConfig.from_toml("examples/softwareworkbench.toml")
+workbench = SoftwareWorkbench.from_config(provider=None, config=config)
+```
+
+Configuration can select a durable JSONL event log, OPA CLI or HTTP, a local
+Qwen3-compatible provider, authorized tools, ODRL policies, token budgets, and
+bounded retry attempts.
+
+## Project layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/softwareworkbench/runtime.py` | Synchronous execution state machine |
+| `src/softwareworkbench/async_runtime.py` | Asynchronous execution |
+| `src/softwareworkbench/workbench.py` | High-level composition API |
+| `src/softwareworkbench/rego.py` | OPA/Rego decision engines |
+| `src/softwareworkbench/adapters.py` | LangChain and LangGraph adapters |
+| `src/softwareworkbench/tools.py` | Tool registration and authorization |
+| `src/softwareworkbench/events.py` | Event delivery, replay, and receipts |
+| `src/softwareworkbench/verification.py` | Provider result contracts |
+| `src/softwareworkbench/healing.py` | Bounded repair actions |
+| `src/softwareworkbench/learning.py` | Offline datasets and approval-gated proposals |
+| `docs/ARCHITECTURE.md` | Component ownership and deployment profiles |
+| `docs/SPECIFICATION.md` | System contract and acceptance criteria |
+| `tests/` | Runtime and integration tests |
+
+## Optional decision-model bridge
+
+The Rust model in `D:\decision-model` can be used through its persistent JSONL
+bridge:
 
 ```powershell
 Push-Location D:\decision-model
@@ -210,41 +243,38 @@ cargo build --release --bin decision-model-bridge
 Pop-Location
 ```
 
-Then compose a workbench with the bridge command. The default bridge has five
-options mapped to `inspect`, `implement`, `tool`, `finish`, and `repair`:
-
 ```python
-from softwareworkbench import SoftwareWorkbench
-
 workbench = SoftwareWorkbench.from_decision_model(
     provider,
     [r"D:\decision-model\target\release\decision-model-bridge.exe"],
 )
 ```
 
-The adapter is intentionally opt-in. Replace its feature encoder with a
-domain-specific encoder before relying on model predictions in production, and
-use `min_margin` or `max_entropy` to abstain to `inspect` when predictions are
-uncertain.
+The bridge is opt-in. Replace its feature encoder with a domain-specific encoder
+before relying on model predictions in production, and configure abstention for
+uncertain predictions.
 
-### JevBench integration
+## JevBench integration
 
-The optional [`examples/jevbench_workbench_adapter.py`](examples/jevbench_workbench_adapter.py)
-runs JevBench tasks through SoftwareWorkbench and reports both JevBench metrics
+[`examples/jevbench_workbench_adapter.py`](examples/jevbench_workbench_adapter.py)
+runs JevBench tasks through SoftwareWorkbench and reports both benchmark metrics
 and runtime reliability metrics such as event count and replay agreement. It
-requires the JevBench repository installed locally. A smoke baseline is useful
-for checking the integration, but it is not an official leaderboard result:
+requires a local JevBench checkout.
 
-```powershell
-$env:PYTHONPATH="src"
-python examples/jevbench_workbench_adapter.py `
-  --tasks build/jevbench-upstream2/datasets/public/original.jsonl `
-  --limit 10
-```
+## Security
 
-To evaluate an OpenAI-compatible local model, add `--endpoint` and `--model`.
-The generated summary is written to `build/jevbench-workbench-summary.json`.
+See [`SECURITY.md`](SECURITY.md) for supported versions and vulnerability reporting.
+Do not place API keys or other secrets in goals, facts, tool arguments, or provider
+responses. SoftwareWorkbench redacts common secret-shaped fields before event
+hashing and persistence, but applications remain responsible for safe inputs.
 
-Repository CI runs the full test suite on Python 3.11, 3.12, and 3.13.
-See [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) for the ASD-STE100-style contract.
+## Documentation
 
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - execution flow, ownership, invariants, and deployment profiles
+- [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) - system contract and interfaces
+- [`examples/softwareworkbench.toml`](examples/softwareworkbench.toml) - local configuration example
+
+## License
+
+No license file is currently included in this repository. Add a `LICENSE` file
+before distributing the project under an open-source license.
