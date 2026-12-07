@@ -97,6 +97,12 @@ class SoftwareWorkbench:
         engine_options["max_attempts"] = kwargs.get("max_attempts", 3)
         return cls(provider, engine=OpaCliDecisionEngine(policy_file, query, **engine_options), **kwargs)
 
+    @classmethod
+    def from_decision_model(cls, provider: ImplementationProvider, command: Any, **kwargs: Any) -> "SoftwareWorkbench":
+        """Compose a workbench with the opt-in Rust decision-model bridge."""
+        from .decision_model import DecisionModelEngine
+        return cls(provider, engine=DecisionModelEngine(command), **kwargs)
+
     def _register_semantic_tools(self) -> None:
         """Expose the built-in semantic operations through the normal tool boundary."""
         schemas = {

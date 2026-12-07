@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dino // Workbench Run</title>
+  <style>
+    :root { color-scheme: dark; --ink:#eff7ed; --muted:#8da18d; --green:#b9f227; --panel:#111a16; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; color:var(--ink); background:#07100c; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    main { width:min(940px,100%); }
+    .top { display:flex; justify-content:space-between; gap:20px; align-items:end; margin-bottom:14px; }
+    h1 { margin:0; font-size:clamp(24px,5vw,46px); letter-spacing:-.07em; color:var(--green); }
+    .sub { color:var(--muted); font-size:12px; margin-top:7px; }
+    .readout { display:flex; gap:20px; text-align:right; color:var(--muted); font-size:11px; }
+    .readout b { display:block; color:var(--ink); font-size:20px; margin-top:4px; }
+    .shell { padding:10px; background:#15251b; border:1px solid #315137; box-shadow:0 0 0 5px #0b160f, 0 18px 60px #0008; }
+    canvas { display:block; width:100%; height:auto; background:#dff0d2; image-rendering:pixelated; cursor:pointer; }
+    .hint { display:flex; justify-content:space-between; gap:12px; margin-top:14px; color:var(--muted); font-size:12px; }
+    kbd { padding:3px 6px; color:var(--ink); border:1px solid #49634b; border-radius:3px; }
+    .status { color:var(--green); }
+    @media (max-width:600px) { .top { display:block; } .readout { margin-top:14px; text-align:left; } .hint { display:block; line-height:2; } }
+  </style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><h1>DINO//RUN</h1><div class="sub">A tiny endless runner governed by SoftwareWorkbench events.</div></div>
+    <div class="readout"><span>SCORE<b id="score">00000</b></span><span>HI<b id="hi">00000</b></span><span>EVENTS<b id="events">0</b></span></div>
+  </header>
+  <section class="shell"><canvas id="game" width="900" height="300" aria-label="Dino game"></canvas></section>
+  <div class="hint"><span><kbd>SPACE</kbd> / <kbd>↑</kbd> jump &nbsp; <kbd>R</kbd> restart</span><span class="status" id="status">READY // press space</span></div>
+</main>
+<script>
+const canvas = document.querySelector('#game'), ctx = canvas.getContext('2d');
+const scoreEl = document.querySelector('#score'), hiEl = document.querySelector('#hi'), eventsEl = document.querySelector('#events'), statusEl = document.querySelector('#status');
+const W=900,H=300, ground=245; let dino={x:90,y:ground-46,w:34,h:46,vy:0,duck:false}, obstacles=[], score=0, high=Number(localStorage.dinoHi||0), speed=7, running=false, gameOver=false, last=0, telemetryTimer=0, decisionTimer=0, decisionInFlight=false;
+hiEl.textContent=String(high).padStart(5,'0');
+function reset(){ dino={x:90,y:ground-46,w:34,h:46,vy:0,duck:false}; obstacles=[]; score=0; speed=7; gameOver=false; running=true; telemetryTimer=0; decisionTimer=0; statusEl.textContent='RUNNING // decision engine linked'; send('start'); }
+function send(event, extra={}){ if(event==='decision')decisionInFlight=true; fetch('/api/telemetry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event,score:Math.floor(score),distance:Math.floor(score*1.7),speed:Math.round(speed*10)/10,...extra})}).then(r=>r.json()).then(x=>{eventsEl.textContent=x.events;if(event==='decision'&&x.command==='jump'){jump(false);statusEl.textContent='JUMP // policy cleared obstacle';}else if(event==='decision'){statusEl.textContent='STALL // policy held course';}}).catch(()=>{statusEl.textContent='RUNNING // local fallback';}).finally(()=>{if(event==='decision')decisionInFlight=false;}); }
+function jump(restart=true){ if(!running){if(restart)reset();return;} if(gameOver){if(restart)reset();return;} if(dino.y>=ground-dino.h-1)dino.vy=-15; }
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();jump();} if(e.code==='KeyR')reset();}); canvas.addEventListener('pointerdown',jump);
+function spawn(){let h=24+Math.random()*30,w=13+Math.random()*16; obstacles.push({x:W+10,y:ground-h,w,h});}
+function hit(a,b){return a.x+7<b.x+b.w&&a.x+a.w-7>b.x&&a.y+5<b.y+b.h&&a.y+a.h>b.y;}
+function update(dt){ if(!running||gameOver)return; dino.vy+=.72*dt; dino.y+=dino.vy*dt; if(dino.y>ground-dino.h){dino.y=ground-dino.h;dino.vy=0;} speed=Math.min(15,speed+.002*dt); if(Math.random()<.012*dt)spawn(); obstacles.forEach(o=>o.x-=speed*dt); obstacles=obstacles.filter(o=>o.x+o.w>0); for(const o of obstacles)if(hit(dino,o)){gameOver=true;running=false;statusEl.textContent='GAME OVER // press space';if(score>high){high=Math.floor(score);localStorage.dinoHi=high;hiEl.textContent=String(high).padStart(5,'0');}send('game_over');break;} score+=.13*dt; scoreEl.textContent=String(Math.floor(score)).padStart(5,'0'); telemetryTimer+=dt;if(telemetryTimer>180){telemetryTimer=0;send('checkpoint');} decisionTimer+=dt;let next=obstacles.filter(o=>o.x+o.w>dino.x).sort((a,b)=>a.x-b.x)[0];if(next&&dino.y>=ground-dino.h-1&&next.x-(dino.x+dino.w)<48&&!decisionInFlight){jump(false);statusEl.textContent='EMERGENCY JUMP // decision latency shield';}if(decisionTimer>6&&!decisionInFlight){decisionTimer=0;if(next){send('decision',{obstacle_distance:Math.round(next.x-(dino.x+dino.w)),obstacle_height:Math.round(next.h),grounded:dino.y>=ground-dino.h-1,vertical_velocity:Math.round(dino.vy)});}}}
+function draw(){ctx.fillStyle='#dff0d2';ctx.fillRect(0,0,W,H);ctx.fillStyle='#a9c6a0';ctx.fillRect(0,ground,W,2);ctx.fillStyle='#6b8766';for(let x=(score*4)%40-40;x<W;x+=40)ctx.fillRect(x,ground+12,18,2);ctx.fillStyle='#214129';ctx.fillRect(dino.x,dino.y,dino.w,dino.h);ctx.fillStyle='#dff0d2';ctx.fillRect(dino.x+22,dino.y+9,5,5);ctx.fillStyle='#315d36';for(const o of obstacles){ctx.fillRect(o.x,o.y,o.w,o.h);if(o.w>20)ctx.fillRect(o.x-5,o.y+12,7,4);}if(!running){ctx.fillStyle='#17311d';ctx.textAlign='center';ctx.font='bold 19px monospace';ctx.fillText(gameOver?'RUN ENDED':'DINO//RUN',W/2,120);ctx.font='13px monospace';ctx.fillText(gameOver?'SPACE TO RETRY':'SPACE TO START',W/2,145);ctx.textAlign='left';}}
+function loop(t){let dt=Math.min(2,(t-last)/16.67||1);last=t;update(dt);draw();requestAnimationFrame(loop);} draw();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

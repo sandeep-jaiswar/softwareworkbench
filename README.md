@@ -96,6 +96,24 @@ equipment, validation is quality checking, event logs are the audit diary, and r
 is reviewing what happened. The agent can work quickly, but it cannot secretly change
 the rules or use anything without permission.
 
+### Browser game showcase
+
+The Chrome Dino example demonstrates the same runtime controlling a real-time browser
+workflow. The browser sends obstacle state to `DinoPolicy`; SoftwareWorkbench selects
+an authorized `game.jump` or `game.stall` tool, records the decision, and returns the
+command to the game.
+
+<video controls width="900" src="docs/assets/chrome-dino-session.mp4"></video>
+
+Run it locally with:
+
+```powershell
+python examples/chrome_dino_game.py
+```
+
+Then open `http://127.0.0.1:8765`. The Playwright recording helper is
+[`examples/record_dino_session.cjs`](examples/record_dino_session.cjs).
+
 The kernel has no mandatory model dependency. LangChain and LangGraph adapters belong
 at the edge, so replay and tests do not require a network or a model account.
 
@@ -176,6 +194,34 @@ engine, and can construct a local Qwen3-compatible provider without hosted crede
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for component ownership,
 execution flow, invariants, and deployment profiles.
+
+### Optional Rust decision-model bridge
+
+The Rust model in `D:\decision-model` can be used as an opt-in probabilistic
+decision engine through its persistent JSONL bridge. Build it first:
+
+```powershell
+Push-Location D:\decision-model
+cargo build --release --bin decision-model-bridge
+Pop-Location
+```
+
+Then compose a workbench with the bridge command. The default bridge has five
+options mapped to `inspect`, `implement`, `tool`, `finish`, and `repair`:
+
+```python
+from softwareworkbench import SoftwareWorkbench
+
+workbench = SoftwareWorkbench.from_decision_model(
+    provider,
+    [r"D:\decision-model\target\release\decision-model-bridge.exe"],
+)
+```
+
+The adapter is intentionally opt-in. Replace its feature encoder with a
+domain-specific encoder before relying on model predictions in production, and
+use `min_margin` or `max_entropy` to abstain to `inspect` when predictions are
+uncertain.
 
 ### JevBench integration
 
