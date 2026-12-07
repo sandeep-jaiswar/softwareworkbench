@@ -103,7 +103,11 @@ workflow. The browser sends obstacle state to `DinoPolicy`; SoftwareWorkbench se
 an authorized `game.jump` or `game.stall` tool, records the decision, and returns the
 command to the game.
 
-<video controls width="900" src="docs/assets/chrome-dino-session.mp4"></video>
+<video controls width="900">
+  <source src="https://raw.githubusercontent.com/sandeep-jaiswar/softwareworkbench/production/docs/assets/chrome-dino-session.mp4" type="video/mp4">
+</video>
+
+[▶ Play the recorded Dino session](https://raw.githubusercontent.com/sandeep-jaiswar/softwareworkbench/production/docs/assets/chrome-dino-session.mp4)
 
 Run it locally with:
 
