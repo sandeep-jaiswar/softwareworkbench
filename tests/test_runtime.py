@@ -15,12 +15,16 @@ class BrokenProvider:
         raise RuntimeError("provider unavailable")
 
 
-def test_runtime_is_replayable_and_event_ids_are_stable():
+def test_runtime_is_replayable_and_execution_ids_are_unique():
     first_runtime = AgentRuntime(Provider())
     second_runtime = AgentRuntime(Provider())
     assert first_runtime.run("answer the question").completed
     assert second_runtime.run("answer the question").completed
-    assert [e.event_id for e in first_runtime.log.all()] == [e.event_id for e in second_runtime.log.all()]
+    first_id = first_runtime.log.all()[0].payload["run_id"]
+    second_id = second_runtime.log.all()[0].payload["run_id"]
+    assert first_id != second_id
+    assert first_runtime.log.all()[0].payload["manifest"]["run_fingerprint"] == \
+        second_runtime.log.all()[0].payload["manifest"]["run_fingerprint"]
 
 
 def test_decision_is_explicit_and_versioned():
@@ -42,6 +46,22 @@ def test_provider_failure_is_bounded_and_recorded_as_repair():
     assert runtime.log.all()[-2].payload["action"] == "stop"
     assert all(event.payload["action"] != "switch_provider"
                for event in runtime.log.all() if event.kind == "run.repair_requested")
+    failure = next(event for event in runtime.log.all() if event.kind == "effect.failed")
+    assert failure.payload["error_code"] == "runtimeerror_failure"
+    assert failure.payload["retryable"] is True
+
+
+def test_permission_failures_stop_without_repeating_the_same_effect():
+    class ForbiddenProvider:
+        def implement(self, decision):
+            raise PermissionError("denied")
+
+    runtime = AgentRuntime(ForbiddenProvider())
+    state = runtime.run("goal")
+    assert not state.completed
+    assert [event.kind for event in runtime.log.all()].count("effect.failed") == 1
+    repair = next(event for event in runtime.log.all() if event.kind == "run.repair_requested")
+    assert repair.payload["action"] == "stop"
 
 
 def test_reduce_context_repair_changes_next_attempt_input():

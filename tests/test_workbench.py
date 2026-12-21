@@ -76,6 +76,16 @@ def test_workbench_binds_tool_decisions_to_registered_tools():
     ]
 
 
+def test_tool_decision_requires_name_and_object_arguments():
+    from softwareworkbench.runtime import validate_decision, Decision
+    import pytest
+
+    with pytest.raises(ValueError):
+        validate_decision(Decision("tool", {"arguments": {}}, "Use tool."))
+    with pytest.raises(TypeError):
+        validate_decision(Decision("tool", {"name": "echo", "arguments": []}, "Use tool."))
+
+
 def test_semantic_tools_use_the_registered_boundary():
     workbench = SoftwareWorkbench(Provider(), allowed_tools=("odrl.authorize",))
     result = workbench.call_tool("odrl.authorize", {"request": {"id": 1}, "policy": {}})

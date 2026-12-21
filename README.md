@@ -214,6 +214,15 @@ Configuration can select a durable JSONL event log, OPA CLI or HTTP, a local
 Qwen3-compatible provider, authorized tools, ODRL policies, token budgets, and
 bounded retry attempts.
 
+Each execution has a unique `run_id` for event correlation. The run manifest also
+contains a stable `run_fingerprint` derived from the goal, policy, model, inputs,
+budgets, tools, and retry bound. Use the fingerprint for reproducibility and cache
+comparison; use `run_id` for execution identity and replay.
+
+JSONL durability calls `fsync` after every append by default. For workloads where
+batched durability is acceptable, construct `JsonlEventLog(path, sync_every=N)` to
+sync every N appends instead.
+
 ## Project layout
 
 | Path | Responsibility |

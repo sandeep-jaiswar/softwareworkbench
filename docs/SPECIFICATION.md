@@ -179,6 +179,9 @@ The runtime publishes committed events to an event bus.
 The runtime provides receipt-based duplicate suppression and execution replay.
 The runtime emits a deterministic run manifest.
 The manifest declares the model, policy version, token budget, tools, and run ID.
+The manifest also declares a unique execution `run_id` and a stable
+`run_fingerprint`; equivalent workloads may share a fingerprint but never an
+execution identity.
 Context selection orders items by priority and then by key.
 Tool authorization uses an explicit allow-list.
 The runtime provides named adapters for LangChain Runnables and compiled LangGraph graphs.
@@ -292,6 +295,8 @@ In-memory and JSONL event logs serialize concurrent appends.
 `UsageTrackingProvider` records deterministic estimated usage in effect events.
 `RunReport` aggregates token usage for operator inspection.
 Decision traces preserve rationale and policy version for each action.
+Decision and effect failures preserve stable error codes, retryability, and
+suggested repairs without persisting raw exception messages.
 ToolRegistry can apply per-tool ODRL policies after coarse allow-list checks.
 Strict runtime mode rejects decisions from an unexpected policy version.
 ExecutionReplayer verifies sequence and content integrity before replay.

@@ -29,7 +29,8 @@ def test_tool_policy_rejects_undeclared_tools():
 def test_run_manifest_is_deterministic_and_declares_controls():
     first = RunManifest.create("goal", policy_version="rego-v1", model="Qwen3", budget=TokenBudget(10, 5), tools=["b", "a"])
     second = RunManifest.create("goal", policy_version="rego-v1", model="Qwen3", budget=TokenBudget(10, 5), tools=["a", "b"])
-    assert first == second
+    assert first.run_fingerprint == second.run_fingerprint
+    assert first.run_id != second.run_id
     assert first.tools == ("a", "b")
     assert first.run_id != RunManifest.create("goal", policy_version="rego-v1", model="Qwen3",
                                               budget=TokenBudget(10, 5), tools=["a", "b"],
@@ -41,7 +42,7 @@ def test_manifest_identity_includes_max_attempts():
                                budget=TokenBudget(10, 5), max_attempts=2)
     second = RunManifest.create("goal", policy_version="rego-v1", model="Qwen3",
                                 budget=TokenBudget(10, 5), max_attempts=3)
-    assert first.run_id != second.run_id
+    assert first.run_fingerprint != second.run_fingerprint
 
 
 def test_runtime_manifest_uses_declared_deployment_controls():

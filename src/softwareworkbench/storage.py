@@ -20,8 +20,12 @@ class JsonlEventLog(EventLog):
     _path_locks: dict[str, threading.Lock] = {}
     _path_locks_guard = threading.Lock()
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, sync_every: int = 1) -> None:
+        if sync_every < 1:
+            raise ValueError("sync_every must be positive")
         self.path = Path(path)
+        self.sync_every = sync_every
+        self._appends_since_sync = 0
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._events: list[Event] = []
         path_key = str(self.path.resolve())
@@ -42,7 +46,10 @@ class JsonlEventLog(EventLog):
             with self.path.open("a", encoding="utf-8") as stream:
                 stream.write(canonical(record) + "\n")
                 stream.flush()
-                os.fsync(stream.fileno())
+                self._appends_since_sync += 1
+                if self._appends_since_sync >= self.sync_every:
+                    os.fsync(stream.fileno())
+                    self._appends_since_sync = 0
             self._events.append(sealed)
             self._known_size = self.path.stat().st_size
             return sealed

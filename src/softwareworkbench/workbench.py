@@ -30,6 +30,7 @@ from .semantic import SemanticToolchain
 from .capabilities import available as available_capabilities
 from .config import WorkbenchConfig
 from .async_runtime import AsyncAgentRuntime
+from .health import HealthReport, check as health_check
 
 
 class SoftwareWorkbench:
@@ -261,6 +262,14 @@ class SoftwareWorkbench:
         self.tools.register(spec)
         return self
 
+    def health(self) -> HealthReport:
+        """Return a fast, side-effect-free process health report."""
+        return health_check(self)
+
+    def readiness(self) -> HealthReport:
+        """Return the report used by a load balancer before sending traffic."""
+        return self.health()
+
     def register_pydantic_model(self, name: str, model: Any) -> "SoftwareWorkbench":
         """Register a stable model name for the built-in Pydantic tool."""
         self.semantic.register_model(name, model)
@@ -297,7 +306,7 @@ class SoftwareWorkbench:
                                healer=SelfHealer(self.max_attempts),
                                tool_executor=self.tools.call_tool)
         try:
-            return runtime.run(goal, initial_facts=facts)
+            return runtime.run(goal, initial_facts=facts, run_id=run_id)
         finally:
             self._run_context.reset(token)
 
@@ -364,7 +373,7 @@ class SoftwareWorkbench:
                                     healer=SelfHealer(self.max_attempts),
                                     tool_executor=self.tools.call_tool_async)
         try:
-            return await runtime.run(goal, initial_facts=facts)
+            return await runtime.run(goal, initial_facts=facts, run_id=run_id)
         finally:
             self._run_context.reset(token)
 

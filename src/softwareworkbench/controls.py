@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 import json
+from uuid import uuid4
 from typing import Iterable
 
 
@@ -58,6 +59,7 @@ class ToolPolicy:
 @dataclass(frozen=True)
 class RunManifest:
     run_id: str
+    run_fingerprint: str
     goal: str
     policy_version: str
     model: str
@@ -78,7 +80,11 @@ class RunManifest:
                               "model": model, "input_tokens": budget.input_tokens,
                               "output_tokens": budget.output_tokens, "tools": normalized_tools,
                               "input_hash": input_hash, "max_attempts": max_attempts})
-        run_id = sha256(identity.encode()).hexdigest()
-        return cls(run_id, goal, policy_version, model, budget, max_attempts,
-                   normalized_tools, input_hash)
+        run_fingerprint = sha256(identity.encode()).hexdigest()
+        # The execution identity must be unique even when the same deterministic
+        # workload is run repeatedly. The fingerprint remains stable for caching,
+        # comparison, and reproducibility analysis.
+        run_id = uuid4().hex
+        return cls(run_id, run_fingerprint, goal, policy_version, model, budget,
+                   max_attempts, normalized_tools, input_hash)
 

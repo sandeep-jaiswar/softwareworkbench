@@ -11,6 +11,11 @@ def test_specify_command(capsys):
     assert "PURPOSE: Build a workflow." in capsys.readouterr().out
 
 
+def test_health_command(capsys):
+    assert main(["health"]) == 0
+    assert '"status": "ok"' in capsys.readouterr().out
+
+
 def test_package_module_entry_point_exists():
     from pathlib import Path
     import softwareworkbench

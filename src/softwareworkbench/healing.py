@@ -10,6 +10,29 @@ KNOWN_REPAIRS = frozenset({"retry", "reduce_context", "switch_provider", "stop"}
 
 
 @dataclass(frozen=True)
+class FailureInfo:
+    """Stable, redacted failure metadata shared by runtime and async runtime."""
+
+    code: str
+    retryable: bool
+    repair: str
+
+
+def classify_failure(error: BaseException) -> FailureInfo:
+    """Classify boundary failures without exposing exception text to the agent."""
+    name = type(error).__name__
+    if isinstance(error, PermissionError):
+        return FailureInfo("permission_denied", False, "stop")
+    if isinstance(error, (TypeError, ValueError)):
+        return FailureInfo(f"{name.lower()}_validation", True, "reduce_context")
+    if name in {"TokenBudgetExceeded", "ContextLimitError"}:
+        return FailureInfo("budget_exceeded", True, "reduce_context")
+    if isinstance(error, (TimeoutError, ConnectionError, OSError)):
+        return FailureInfo(f"{name.lower()}_transient", True, "retry")
+    return FailureInfo(f"{name.lower()}_failure", True, "retry")
+
+
+@dataclass(frozen=True)
 class RepairAction:
     name: str
     attempt: int
