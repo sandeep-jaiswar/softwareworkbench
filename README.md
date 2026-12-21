@@ -214,6 +214,30 @@ Configuration can select a durable JSONL event log, OPA CLI or HTTP, a local
 Qwen3-compatible provider, authorized tools, ODRL policies, token budgets, and
 bounded retry attempts.
 
+### Optional profiling
+
+Enable the built-in profiler to measure decision, provider/tool, event append,
+and total-run phases. It is disabled by default and does not change committed
+event payloads or hashes:
+
+```python
+from softwareworkbench import Profiler, SoftwareWorkbench
+
+profiler = Profiler(enabled=True)
+workbench = SoftwareWorkbench(
+    provider,
+    profiler=profiler,
+)
+workbench.run("Build the invoice report.")
+profiler.report().write_json("build/profile.json")
+```
+
+The report contains per-run timings and aggregate count, total, average, minimum,
+maximum, and failure statistics for each phase. The same `profiler` argument is
+accepted by `SoftwareWorkbench.from_config(...)` and asynchronous execution.
+Profiling remains opt-in, so applications that do not provide a profiler pay no
+profiling clock or serialization cost.
+
 Each execution has a unique `run_id` for event correlation. The run manifest also
 contains a stable `run_fingerprint` derived from the goal, policy, model, inputs,
 budgets, tools, and retry bound. Use the fingerprint for reproducibility and cache

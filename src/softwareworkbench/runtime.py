@@ -10,8 +10,10 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 import json
 from copy import deepcopy
+from contextlib import contextmanager, nullcontext
 from typing import Any, Callable, Protocol
 import threading
+import time
 from .controls import RunManifest, TokenBudget
 from .redaction import redact
 from .healing import FailureInfo, classify_failure
@@ -137,7 +139,8 @@ class AgentRuntime:
                  token_budget: TokenBudget | None = None, policy_version: str = "rego-v1",
                  tools: tuple[str, ...] = (), enforce_policy_version: bool = False,
                  fallback_providers: tuple[ImplementationProvider, ...] = (),
-                 tool_executor: Callable[[str, dict[str, Any]], Any] | None = None) -> None:
+                 tool_executor: Callable[[str, dict[str, Any]], Any] | None = None,
+                 profiler: Any | None = None) -> None:
         self.provider = provider
         self._providers = (provider, *fallback_providers)
         self._provider_index = 0
@@ -160,7 +163,65 @@ class AgentRuntime:
         self.tools = tuple(sorted(set(tools)))
         self.enforce_policy_version = enforce_policy_version
         self.tool_executor = tool_executor
+        self.profiler = profiler
+        self._profiling_enabled = profiler is not None and getattr(profiler, "enabled", True)
+        self._profile_results: dict[str, float] = {}
+        self._profile_run_context: Any | None = None
         self._run_id: str | None = None
+
+    @property
+    def profile_results(self) -> dict[str, float]:
+        return dict(self._profile_results)
+
+    def _record_profile(self, phase: str, elapsed_ns: int) -> None:
+        if not self._profiling_enabled:
+            return
+        duration_ms = elapsed_ns / 1_000_000
+        self._profile_results[phase] = self._profile_results.get(phase, 0.0) + duration_ms
+        recorder = getattr(self.profiler, "record_phase", None) or getattr(self.profiler, "record", None)
+        if callable(recorder):
+            try:
+                recorder(phase, duration_ms, run_id=self._run_id)
+            except TypeError:
+                recorder(phase, duration_ms)
+
+    def _start_profile(self, run_id: str) -> int | None:
+        if not self._profiling_enabled:
+            return None
+        self._profile_results = {}
+        run_context = getattr(self.profiler, "run", None)
+        if callable(run_context):
+            self._profile_run_context = run_context(run_id)
+            self._profile_run_context.__enter__()
+        return time.perf_counter_ns()
+
+    def _finish_profile(self, started_ns: int | None) -> None:
+        if started_ns is None:
+            return
+        self._record_profile("total_run", time.perf_counter_ns() - started_ns)
+        if self._profile_run_context is not None:
+            self._profile_run_context.__exit__(None, None, None)
+            self._profile_run_context = None
+        else:
+            finish = getattr(self.profiler, "end_run", None) or getattr(self.profiler, "report", None)
+            if callable(finish):
+                try:
+                    finish(self._run_id, self.profile_results)
+                except TypeError:
+                    finish(self.profile_results)
+
+    @contextmanager
+    def _profile_phase(self, phase: str):
+        if not self._profiling_enabled:
+            yield
+            return
+        phase_context = getattr(self.profiler, "phase", None)
+        started = time.perf_counter_ns()
+        try:
+            with phase_context(phase) if callable(phase_context) else nullcontext():
+                yield
+        finally:
+            self._record_profile(phase, time.perf_counter_ns() - started)
 
     def _execute_tool(self, decision: Decision) -> dict[str, Any]:
         if self.tool_executor is None:
@@ -197,7 +258,8 @@ class AgentRuntime:
     def _emit(self, event: Event) -> Event:
         if self._run_id is not None and "run_id" not in event.payload:
             event = Event(event.kind, {**event.payload, "run_id": self._run_id})
-        committed = self.log.append(event)
+        with self._profile_phase("event_append"):
+            committed = self.log.append(event)
         if self.bus is not None:
             self.bus.publish(committed)
         return committed
@@ -217,6 +279,21 @@ class AgentRuntime:
 
     def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None,
             run_id: str | None = None) -> ExecutionState:
+        budget = self.token_budget or TokenBudget(4096, 1024)
+        manifest = RunManifest.create(
+            goal, policy_version=self.policy_version, model=self.model_name,
+            budget=budget, tools=self.tools, inputs=dict(initial_facts or {}),
+            max_attempts=self.healer.max_attempts,
+        )
+        effective_run_id = run_id or manifest.run_id
+        started = self._start_profile(effective_run_id)
+        try:
+            return self._run(goal, initial_facts=initial_facts, run_id=effective_run_id)
+        finally:
+            self._finish_profile(started)
+
+    def _run(self, goal: str, *, initial_facts: dict[str, Any] | None = None,
+             run_id: str | None = None) -> ExecutionState:
         state = ExecutionState(goal, dict(initial_facts or {}), token_budget=self.token_budget,
                                tools=self.tools, policy_version=self.policy_version,
                                max_attempts=self.healer.max_attempts)
@@ -232,7 +309,8 @@ class AgentRuntime:
                                           "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
         while not state.completed and state.attempts < self.healer.max_attempts:
             try:
-                raw_decision = self._decide(state)
+                with self._profile_phase("decision"):
+                    raw_decision = self._decide(state)
             except Exception as exc:
                 state.attempts += 1
                 self._emit(Event("decision.failed", self._failure_payload(exc)))
@@ -281,8 +359,10 @@ class AgentRuntime:
                     break
                 continue
             try:
-                result = (self._execute_tool(decision) if decision.action == "tool"
-                          else self.provider.implement(decision))
+                phase = "tool_effect" if decision.action == "tool" else "provider_effect"
+                with self._profile_phase(phase):
+                    result = (self._execute_tool(decision) if decision.action == "tool"
+                              else self.provider.implement(decision))
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)

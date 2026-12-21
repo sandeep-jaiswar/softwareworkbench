@@ -102,6 +102,60 @@ def test_async_runtime_awaits_awaitable_returned_by_sync_adapter():
     assert state.completed
 
 
+def test_async_runtime_profiles_meaningful_phases_without_changing_async_flow():
+    class Profiler:
+        enabled = True
+
+        def __init__(self):
+            self.samples = []
+
+        def record_phase(self, phase, duration_ms):
+            self.samples.append((phase, duration_ms))
+
+    async def run():
+        profiler = Profiler()
+        runtime = AsyncAgentRuntime(Provider(), engine=Engine(), profiler=profiler)
+        state = await runtime.run("goal")
+        return state, profiler.samples
+
+    state, samples = asyncio.run(run())
+    assert state.completed
+    assert {phase for phase, duration_ms in samples} >= {
+        "decision", "provider_effect", "event_append", "total_run",
+    }
+    assert all(duration_ms >= 0 for _, duration_ms in samples)
+
+
+def test_async_runtime_disabled_or_missing_profiler_is_a_noop():
+    class DisabledProfiler:
+        enabled = False
+
+        def record_phase(self, *_):
+            raise AssertionError("disabled profiler should not be called")
+
+    async def run():
+        disabled = await AsyncAgentRuntime(Provider(), engine=Engine(),
+                                           profiler=DisabledProfiler()).run("goal")
+        absent = await AsyncAgentRuntime(Provider(), engine=Engine()).run("goal")
+        return disabled, absent
+
+    disabled, absent = asyncio.run(run())
+    assert disabled.completed and absent.completed
+
+
+def test_async_runtime_uses_builtin_profiler_context_api():
+    from softwareworkbench.profiling import Profiler
+
+    profiler = Profiler(enabled=True)
+    runtime = AsyncAgentRuntime(Provider(), engine=Engine(), profiler=profiler)
+    state = asyncio.run(runtime.run("goal"))
+
+    assert state.completed
+    phases = {phase.name for phase in profiler.report().runs[0].phases}
+    assert {"decision", "provider_effect", "event_append", "total_run"} <= phases
+    assert profiler.report().runs[0].run_id == runtime._run_id
+
+
 def test_async_runtime_tool_decision_awaits_registered_executor():
     calls = []
 

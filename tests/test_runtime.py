@@ -309,3 +309,38 @@ def test_decision_input_projection_does_not_expose_live_facts():
     state = AgentRuntime(Provider(), engine=Engine()).run("goal", initial_facts={"safe": True})
     assert state.facts == {"safe": True}
 
+
+def test_runtime_reports_profile_phases_without_changing_events():
+    class Profiler:
+        def __init__(self):
+            self.samples = []
+            self.reported = None
+
+        def record(self, phase, duration_ms, **kwargs):
+            self.samples.append((phase, duration_ms, kwargs))
+
+        def report(self, run_id, results):
+            self.reported = (run_id, results)
+
+    profiler = Profiler()
+    runtime = AgentRuntime(Provider(), profiler=profiler)
+    runtime.run("goal")
+
+    phases = {sample[0] for sample in profiler.samples}
+    assert {"decision", "provider_effect", "event_append", "total_run"} <= phases
+    assert profiler.reported[0] == runtime.log.all()[0].payload["run_id"]
+    assert runtime.profile_results == profiler.reported[1]
+    assert all(event.event_id for event in runtime.log.all())
+
+
+def test_runtime_does_not_call_profiler_when_disabled():
+    class DisabledProfiler:
+        enabled = False
+
+        def record(self, *args, **kwargs):
+            raise AssertionError("disabled profiler was used")
+
+    runtime = AgentRuntime(Provider(), profiler=DisabledProfiler())
+    runtime.run("goal")
+    assert runtime.profile_results == {}
+

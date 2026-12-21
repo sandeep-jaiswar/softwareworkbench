@@ -44,7 +44,8 @@ class SoftwareWorkbench:
                  include_semantic_tools: bool = True,
                  result_verifier: ResultVerifier | None = None,
                  odrl_policies: dict[str, Any] | None = None,
-                 max_attempts: int = 3) -> None:
+                 max_attempts: int = 3, profiler: Any | None = None,
+                 profiler_config: Any | None = None) -> None:
         self.provider = provider
         self.engine = engine
         self.log = log or EventLog()
@@ -56,6 +57,11 @@ class SoftwareWorkbench:
         self.enforce_policy_version = enforce_policy_version
         self.fallback_providers = tuple(fallback_providers)
         self.result_verifier = result_verifier
+        # Profiling is an optional composition concern.  Keep the object and its
+        # configuration on the high-level API so profiler implementations can be
+        # attached without making the core runtime depend on one.
+        self.profiler = profiler
+        self.profiler_config = profiler_config
         self.max_attempts = SelfHealer(max_attempts).max_attempts
         self.semantic = semantic or SemanticToolchain()
         self._run_context: ContextVar[str | None] = ContextVar(
@@ -201,7 +207,9 @@ class SoftwareWorkbench:
                     semantic: SemanticToolchain | None = None,
                     fallback_providers: tuple[Any, ...] = (),
                     result_verifier: ResultVerifier | None = None,
-                    odrl_policies: dict[str, Any] | None = None) -> "SoftwareWorkbench":
+                    odrl_policies: dict[str, Any] | None = None,
+                    profiler: Any | None = None,
+                    profiler_config: Any | None = None) -> "SoftwareWorkbench":
         configured_provider = provider
         if configured_provider is None:
             kind = config.provider_kind
@@ -256,7 +264,8 @@ class SoftwareWorkbench:
                    fallback_providers=fallback_providers,
                    result_verifier=result_verifier,
                    odrl_policies=(config.odrl_policies if odrl_policies is None else odrl_policies),
-                   max_attempts=config.max_attempts)
+                   max_attempts=config.max_attempts, profiler=profiler,
+                   profiler_config=profiler_config)
 
     def register_tool(self, spec: ToolSpec) -> "SoftwareWorkbench":
         self.tools.register(spec)
@@ -304,7 +313,8 @@ class SoftwareWorkbench:
                                enforce_policy_version=self.enforce_policy_version,
                                fallback_providers=fallbacks,
                                healer=SelfHealer(self.max_attempts),
-                               tool_executor=self.tools.call_tool)
+                               tool_executor=self.tools.call_tool,
+                               profiler=self.profiler)
         try:
             return runtime.run(goal, initial_facts=facts, run_id=run_id)
         finally:
@@ -371,7 +381,8 @@ class SoftwareWorkbench:
                                     tools=self.allowed_tools,
                                     fallback_providers=fallbacks,
                                     healer=SelfHealer(self.max_attempts),
-                                    tool_executor=self.tools.call_tool_async)
+                                    tool_executor=self.tools.call_tool_async,
+                                    profiler=self.profiler)
         try:
             return await runtime.run(goal, initial_facts=facts, run_id=run_id)
         finally:
