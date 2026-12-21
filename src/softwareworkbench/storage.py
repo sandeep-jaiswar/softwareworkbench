@@ -13,8 +13,10 @@ from .runtime import Event, EventLog, canonical
 class JsonlEventLog(EventLog):
     """A small local event store suitable for development and replay fixtures.
 
-    The file is opened in append mode. Every append is flushed and synced before
-    it is returned. Production brokers can implement the same EventLog contract.
+    The file is opened in append mode and every append is flushed before it is
+    returned. By default, every append is also synced; with ``sync_every=N``,
+    the file is synced after each N appends on this instance. Production brokers
+    can implement the same EventLog contract.
     """
 
     _path_locks: dict[str, threading.Lock] = {}

@@ -69,7 +69,13 @@ class AsyncAgentRuntime:
             raise TypeError("tool decision arguments must be an object")
         result = await _invoke_nonblocking(self.tool_executor, name, arguments)
         if hasattr(result, "ok") and not result.ok:
-            raise PermissionError(getattr(result, "error", None) or "tool execution failed")
+            from .tools import ToolExecutionError
+            if getattr(result, "retryable", True) is False:
+                raise PermissionError("tool authorization denied")
+            from .healing import FailureInfo
+            raise ToolExecutionError(FailureInfo(
+                getattr(result, "error_code", None) or "tool_failure", True,
+                getattr(result, "suggested_repair", None) or "retry"))
         return {"tool": name, "output": getattr(result, "output", result)}
 
     def _switch_provider(self) -> bool:
@@ -142,7 +148,7 @@ class AsyncAgentRuntime:
                 decision = validate_decision(raw_decision,
                                              expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
             except Exception as exc:
-                await self._emit(Event("decision.rejected", {"error": type(exc).__name__}))
+                await self._emit(Event("decision.rejected", self._failure_payload(exc)))
                 await self._emit(Event("run.completed", {"completed": False, "attempts": state.attempts,
                                                           "reason": "decision-rejected"}))
                 raise

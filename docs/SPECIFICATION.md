@@ -171,7 +171,9 @@ Learning lifecycle events are `learning.proposed` and `learning.approved`.
 ## Implemented interfaces
 
 The initial kernel provides a JSONL event store for local durable replay.
-The store flushes and synchronizes every append.
+The store flushes every append. With the default `sync_every=1`, it also
+synchronizes every append; when batching is configured, it synchronizes after
+each N appends on that log instance.
 The store checks sequence numbers and event hashes when it opens.
 The kernel provides an adapter for objects with an `invoke` method.
 This adapter can wrap a LangChain Runnable or a LangGraph compiled graph.
@@ -179,7 +181,8 @@ The runtime publishes committed events to an event bus.
 The runtime provides receipt-based duplicate suppression and execution replay.
 The runtime emits a deterministic run manifest.
 The manifest declares the model, policy version, token budget, tools, and run ID.
-The manifest also declares a unique execution `run_id` and a stable
+The manifest declares a generated unique execution `run_id`; callers that supply
+an explicit ID are responsible for its uniqueness. It also declares a stable
 `run_fingerprint`; equivalent workloads may share a fingerprint but never an
 execution identity.
 Context selection orders items by priority and then by key.

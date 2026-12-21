@@ -1,6 +1,8 @@
 from softwareworkbench.runtime import AgentRuntime, Decision, Event
 from softwareworkbench.storage import JsonlEventLog
 from softwareworkbench.adapters import RunnableProvider
+from softwareworkbench.controls import ToolPolicy
+from softwareworkbench.tools import ToolRegistry, ToolSpec
 
 
 class Provider:
@@ -64,6 +66,39 @@ def test_permission_failures_stop_without_repeating_the_same_effect():
     assert repair.payload["action"] == "stop"
 
 
+def test_tool_timeout_remains_retryable_but_tool_permission_denial_stops():
+    calls = []
+    tools = ToolRegistry(ToolPolicy(["probe"]))
+
+    def probe(_):
+        calls.append(True)
+        if len(calls) == 1:
+            raise TimeoutError()
+        return {"answer": "ok"}
+
+    tools.register(ToolSpec("probe", "Probe", {
+        "type": "object", "properties": {}, "required": []
+    }, probe))
+
+    class Engine:
+        def decide(self, state):
+            if "output" not in state.facts:
+                return Decision("tool", {"name": "probe", "arguments": {}}, "Probe.", "rego-v1")
+            return Decision("finish", {}, "Done.", "rego-v1")
+
+    runtime = AgentRuntime(lambda _: {}, engine=Engine(), tool_executor=tools.call_tool)
+    assert runtime.run("goal").completed
+    failures = [event for event in runtime.log.all() if event.kind == "effect.failed"]
+    assert failures[0].payload["error_code"] == "timeouterror_transient"
+    assert failures[0].payload["retryable"] is True
+
+    denied = AgentRuntime(lambda _: {}, engine=Engine(), tool_executor=ToolRegistry(
+        ToolPolicy([])).call_tool)
+    state = denied.run("goal")
+    assert not state.completed
+    assert [event for event in denied.log.all() if event.kind == "effect.failed"][0].payload["error_code"] == "permission_denied"
+
+
 def test_reduce_context_repair_changes_next_attempt_input():
     seen = []
 
@@ -123,6 +158,7 @@ def test_invalid_decision_is_rejected_before_provider_call():
     assert [event.kind for event in runtime.log.all()] == [
         "run.started", "decision.rejected", "run.completed"
     ]
+    assert runtime.log.all()[1].payload["error_code"] == "valueerror_validation"
 
 
 def test_decision_engine_failure_is_recorded_and_bounded():

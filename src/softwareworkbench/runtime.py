@@ -14,7 +14,7 @@ from typing import Any, Callable, Protocol
 import threading
 from .controls import RunManifest, TokenBudget
 from .redaction import redact
-from .healing import classify_failure
+from .healing import FailureInfo, classify_failure
 
 
 def canonical(value: Any) -> str:
@@ -173,7 +173,12 @@ class AgentRuntime:
             raise TypeError("tool decision arguments must be an object")
         result = self.tool_executor(name, arguments)
         if hasattr(result, "ok") and not result.ok:
-            raise PermissionError(getattr(result, "error", None) or "tool execution failed")
+            from .tools import ToolExecutionError
+            if getattr(result, "retryable", True) is False:
+                raise PermissionError("tool authorization denied")
+            raise ToolExecutionError(FailureInfo(
+                getattr(result, "error_code", None) or "tool_failure", True,
+                getattr(result, "suggested_repair", None) or "retry"))
         return {"tool": name, "output": getattr(result, "output", result)}
 
     def _switch_provider(self) -> bool:
@@ -245,7 +250,7 @@ class AgentRuntime:
             try:
                 decision = validate_decision(raw_decision, expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
             except Exception as exc:
-                self._emit(Event("decision.rejected", {"error": type(exc).__name__}))
+                self._emit(Event("decision.rejected", self._failure_payload(exc)))
                 self._emit(Event("run.completed", {"completed": False, "attempts": state.attempts,
                                                      "reason": "decision-rejected"}))
                 raise

@@ -58,9 +58,14 @@ def check(workbench: Any) -> HealthReport:
         detail = f"{len(events)} committed events"
         path = getattr(log, "path", None)
         if path is not None:
-            parent = os.fspath(path.parent)
-            if not os.path.isdir(parent) or not os.access(parent, os.W_OK):
-                raise OSError("event log directory is not writable")
+            path = os.fspath(path)
+            if os.path.exists(path):
+                if not os.path.isfile(path) or not os.access(path, os.W_OK):
+                    raise OSError("event log file is not appendable")
+            else:
+                parent = os.path.dirname(path) or "."
+                if not os.path.isdir(parent) or not os.access(parent, os.W_OK):
+                    raise OSError("event log directory is not writable")
             detail = f"{detail}; durable path configured"
         checks.append(HealthCheck("event_log", "ok", detail))
     except Exception as exc:

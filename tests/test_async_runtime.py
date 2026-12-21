@@ -6,6 +6,8 @@ from softwareworkbench.controls import TokenBudget
 from softwareworkbench.events import AsyncInMemoryEventBus, ExecutionReplayer
 from softwareworkbench.runtime import Decision
 from softwareworkbench.usage import Usage
+from softwareworkbench.controls import ToolPolicy
+from softwareworkbench.tools import ToolRegistry, ToolSpec
 
 
 class Provider:
@@ -120,6 +122,59 @@ def test_async_runtime_tool_decision_awaits_registered_executor():
     state = asyncio.run(run())
     assert state.completed and state.facts["output"] == {"value": 3}
     assert calls == [("echo", {"x": 1})]
+
+
+def test_async_tool_timeout_remains_retryable():
+    calls = []
+    tools = ToolRegistry(ToolPolicy(["probe"]))
+
+    async def probe(_):
+        calls.append(True)
+        if len(calls) == 1:
+            raise TimeoutError()
+        return {"answer": "ok"}
+
+    tools.register(ToolSpec("probe", "Probe", {
+        "type": "object", "properties": {}, "required": []
+    }, probe))
+
+    class Engine:
+        async def decide(self, state):
+            if "output" not in state.facts:
+                return Decision("tool", {"name": "probe", "arguments": {}}, "Probe.", "rego-v1")
+            return Decision("finish", {}, "Done.", "rego-v1")
+
+    async def run():
+        runtime = AsyncAgentRuntime(lambda _: {}, engine=Engine(),
+                                    tool_executor=tools.call_tool_async)
+        state = await runtime.run("goal")
+        return state, runtime.log.all()
+
+    state, events = asyncio.run(run())
+    assert state.completed
+    failure = next(event for event in events if event.kind == "effect.failed")
+    assert failure.payload["error_code"] == "timeouterror_transient"
+    assert failure.payload["retryable"] is True
+
+
+def test_async_tool_permission_denial_stops_without_retry():
+    tools = ToolRegistry(ToolPolicy([]))
+
+    class Engine:
+        async def decide(self, state):
+            return Decision("tool", {"name": "probe", "arguments": {}}, "Probe.", "rego-v1")
+
+    async def run():
+        runtime = AsyncAgentRuntime(lambda _: {}, engine=Engine(),
+                                    tool_executor=tools.call_tool_async)
+        state = await runtime.run("goal")
+        return state, runtime.log.all()
+
+    state, events = asyncio.run(run())
+    assert not state.completed
+    failures = [event for event in events if event.kind == "effect.failed"]
+    assert len(failures) == 1
+    assert failures[0].payload["error_code"] == "permission_denied"
 
 
 def test_async_runtime_rejects_both_decision_boundaries():

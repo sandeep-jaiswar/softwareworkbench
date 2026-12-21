@@ -7,6 +7,7 @@ from typing import Any, Callable, Mapping
 import inspect
 
 from .controls import ToolPolicy
+from .healing import FailureInfo, classify_failure
 from .runtime import Event, canonical
 
 
@@ -38,6 +39,9 @@ class ToolResult:
     ok: bool
     output: Any = None
     error: str | None = None
+    error_code: str | None = None
+    retryable: bool | None = None
+    suggested_repair: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         result = {"name": self.name, "ok": self.ok}
@@ -45,7 +49,21 @@ class ToolResult:
             result["output"] = self.output
         else:
             result["error"] = self.error
+            if self.error_code is not None:
+                result["error_code"] = self.error_code
+            if self.retryable is not None:
+                result["retryable"] = self.retryable
+            if self.suggested_repair is not None:
+                result["suggested_repair"] = self.suggested_repair
         return result
+
+
+class ToolExecutionError(RuntimeError):
+    """A tool failure that preserves its stable repair classification."""
+
+    def __init__(self, failure: FailureInfo) -> None:
+        super().__init__(failure.code)
+        self.failure_info = failure
 
 
 class ToolRegistry:
@@ -159,7 +177,10 @@ class ToolRegistry:
             self._emit("tool.succeeded", result.as_dict())
             return result
         except Exception as exc:
-            result = ToolResult(name, False, error=type(exc).__name__)
+            failure = classify_failure(exc)
+            result = ToolResult(name, False, error=type(exc).__name__,
+                                error_code=failure.code, retryable=failure.retryable,
+                                suggested_repair=failure.repair)
             self._emit("tool.failed", result.as_dict())
             return result
 
@@ -188,7 +209,10 @@ class ToolRegistry:
             await self._emit_async("tool.succeeded", result.as_dict())
             return result
         except Exception as exc:
-            result = ToolResult(name, False, error=type(exc).__name__)
+            failure = classify_failure(exc)
+            result = ToolResult(name, False, error=type(exc).__name__,
+                                error_code=failure.code, retryable=failure.retryable,
+                                suggested_repair=failure.repair)
             await self._emit_async("tool.failed", result.as_dict())
             return result
 

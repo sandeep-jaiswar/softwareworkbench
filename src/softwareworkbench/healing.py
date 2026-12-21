@@ -20,6 +20,9 @@ class FailureInfo:
 
 def classify_failure(error: BaseException) -> FailureInfo:
     """Classify boundary failures without exposing exception text to the agent."""
+    preserved = getattr(error, "failure_info", None)
+    if isinstance(preserved, FailureInfo):
+        return preserved
     name = type(error).__name__
     if isinstance(error, PermissionError):
         return FailureInfo("permission_denied", False, "stop")

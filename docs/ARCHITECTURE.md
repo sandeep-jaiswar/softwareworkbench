@@ -40,8 +40,9 @@ user prompt
 8. Optional semantic engines fail explicitly when unavailable.
 9. Built-in semantic operations use the same registered-tool authorization and
    event lifecycle as application tools.
-10. `run_id` is unique per execution; `run_fingerprint` is stable for equivalent
-    inputs and deployment controls.
+10. Generated `run_id` values are unique per execution; callers supplying an
+    explicit `run_id` are responsible for keeping it unique. `run_fingerprint`
+    is stable for equivalent inputs and deployment controls.
 11. Boundary failures carry stable error codes, retryability, and a suggested
     repair action without persisting exception text.
 12. Non-retryable permission failures stop without repeating the same effect.
@@ -57,10 +58,11 @@ user prompt
 ## Performance controls
 
 The synchronous and asynchronous runtimes share the same event contract. Durable
-JSONL logging is conservative by default and synchronizes every append. Higher
-throughput deployments may use `sync_every` batching when the durability window is
-understood and acceptable. Provider, decision-engine, and durable-log work in the
-async runtime is kept off the event loop when the integration is synchronous.
+JSONL logging is conservative by default: every append is flushed and synced.
+Higher-throughput deployments may use `sync_every` batching; every append is still
+flushed, while `fsync` occurs after each N appends on that log instance. Provider,
+decision-engine, and durable-log work in the async runtime is kept off the event
+loop when the integration is synchronous.
 
 ## Feedback contract
 
