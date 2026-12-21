@@ -5,11 +5,11 @@ from __future__ import annotations
 import inspect
 import asyncio
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import Any
 
 from .controls import RunManifest, TokenBudget
-from .healing import SelfHealer
+from .healing import SelfHealer, classify_failure
 from .runtime import (Decision, Event, EventLog, ExecutionState, canonical, provider_name,
                       state_input, validate_decision)
 
@@ -61,57 +61,32 @@ class AsyncAgentRuntime:
         self.profiler = profiler
         self._run_id: str | None = None
 
-    def _record_profile(self, phase: str, started: float) -> None:
-        """Record a phase without making profiling part of the runtime contract.
-
-        The profiler is deliberately duck-typed so this runtime remains usable when
-        the optional profiling module is not installed.  ``record_phase`` is the
-        preferred API; ``record`` is accepted for small/custom profilers.  A
-        profiler must never be able to change workflow behavior, so disabled or
-        unsupported profilers are simply ignored.
-        """
-        profiler = self.profiler
-        if profiler is None or getattr(profiler, "enabled", True) is False:
-            return
-        duration_ms = (time.perf_counter() - started) * 1000
-        recorder = getattr(profiler, "record_phase", None)
-        if not callable(recorder):
-            recorder = getattr(profiler, "record", None)
-        if callable(recorder):
-            try:
-                recorder(phase, duration_ms)
-            except Exception:
-                return
-
     @contextmanager
-    def _profile_run(self, run_id: str | None):
-        profiler = self.profiler
-        run = getattr(profiler, "run", None) if profiler is not None else None
-        if not callable(run):
+    def _profile_phase(self, phase: str):
+        if self.profiler is None or getattr(self.profiler, "enabled", True) is False:
             yield
             return
-        with run(run_id):
-            yield
-
-    @contextmanager
-    def _profile_phase_context(self, phase: str):
-        profiler = self.profiler
-        phase_context = getattr(profiler, "phase", None) if profiler is not None else None
-        if not callable(phase_context):
-            yield None
-            return
-        with phase_context(phase):
-            yield None
-
-    async def _profile_async(self, phase: str, operation: Any) -> Any:
-        if callable(getattr(self.profiler, "phase", None)):
-            with self._profile_phase_context(phase):
-                return await operation()
+        phase_context = getattr(self.profiler, "phase", None)
         started = time.perf_counter()
         try:
-            return await operation()
+            with phase_context(phase) if callable(phase_context) else nullcontext():
+                yield
         finally:
-            self._record_profile(phase, started)
+            recorder = getattr(self.profiler, "record_phase", None) or getattr(self.profiler, "record", None)
+            if callable(recorder) and not callable(phase_context):
+                try:
+                    recorder(phase, (time.perf_counter() - started) * 1000)
+                except Exception:
+                    pass
+
+    @contextmanager
+    def _profile_run(self, run_id: str):
+        run = getattr(self.profiler, "run", None) if self.profiler is not None else None
+        if callable(run):
+            with run(run_id):
+                yield
+        else:
+            yield
 
     async def _execute_tool(self, decision: Decision) -> dict[str, Any]:
         if self.tool_executor is None:
@@ -124,7 +99,13 @@ class AsyncAgentRuntime:
             raise TypeError("tool decision arguments must be an object")
         result = await _invoke_nonblocking(self.tool_executor, name, arguments)
         if hasattr(result, "ok") and not result.ok:
-            raise PermissionError(getattr(result, "error", None) or "tool execution failed")
+            from .tools import ToolExecutionError
+            if getattr(result, "retryable", True) is False:
+                raise PermissionError("tool authorization denied")
+            from .healing import FailureInfo
+            raise ToolExecutionError(FailureInfo(
+                getattr(result, "error_code", None) or "tool_failure", True,
+                getattr(result, "suggested_repair", None) or "retry"))
         return {"tool": name, "output": getattr(result, "output", result)}
 
     def _switch_provider(self) -> bool:
@@ -143,52 +124,63 @@ class AsyncAgentRuntime:
     async def _emit(self, event: Event) -> None:
         if self._run_id is not None and "run_id" not in event.payload:
             event = Event(event.kind, {**event.payload, "run_id": self._run_id})
-        committed = await self._profile_async(
-            "event_append", lambda: asyncio.to_thread(self.log.append, event)
-        )
+        with self._profile_phase("event_append"):
+            committed = await asyncio.to_thread(self.log.append, event)
         if self.bus is not None:
             publish = getattr(self.bus, "publish_async", None) or getattr(self.bus, "publish")
             await _maybe_await(publish(committed))
 
-    async def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
-        # Compute the deterministic identity before opening the profiler context
-        # so profiles can be joined to committed run events.
+    @staticmethod
+    def _failure_payload(exc: BaseException) -> dict[str, Any]:
+        failure = classify_failure(exc)
+        return {"error": type(exc).__name__, "error_code": failure.code,
+                "retryable": failure.retryable, "suggested_repair": failure.repair}
+
+    def _plan_failure(self, exc: BaseException, attempt: int):
+        failure = classify_failure(exc)
+        if not failure.retryable:
+            from .healing import RepairAction
+            return RepairAction("stop", attempt, failure.code)
+        return self.healer.plan(type(exc).__name__, attempt)
+
+    async def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None,
+                  run_id: str | None = None) -> ExecutionState:
         budget = self.token_budget or TokenBudget(4096, 1024)
         manifest = RunManifest.create(
             goal, policy_version=self.policy_version, model=self.model_name,
             budget=budget, tools=self.tools, inputs=dict(initial_facts or {}),
             max_attempts=self.healer.max_attempts,
         )
-        self._run_id = manifest.run_id
-        started = time.perf_counter()
-        try:
-            with self._profile_run(self._run_id):
-                with self._profile_phase_context("total_run"):
-                    return await self._run(goal, initial_facts=initial_facts)
-        finally:
-            if not callable(getattr(self.profiler, "phase", None)):
-                self._record_profile("total_run", started)
+        effective_run_id = run_id or manifest.run_id
+        with self._profile_run(effective_run_id):
+            with self._profile_phase("total_run"):
+                return await self._run(goal, initial_facts=initial_facts,
+                                       run_id=effective_run_id)
 
-    async def _run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
+    async def _run(self, goal: str, *, initial_facts: dict[str, Any] | None = None,
+                   run_id: str | None = None) -> ExecutionState:
         state = ExecutionState(goal, dict(initial_facts or {}), token_budget=self.token_budget,
                                tools=self.tools, policy_version=self.policy_version,
                                max_attempts=self.healer.max_attempts)
         manifest = RunManifest.create(goal, policy_version=self.policy_version, model=self.model_name,
                                       budget=self.token_budget, tools=self.tools, inputs=state.facts,
                                       max_attempts=self.healer.max_attempts)
+        if run_id is not None:
+            manifest = type(manifest)(run_id, manifest.run_fingerprint, manifest.goal,
+                                      manifest.policy_version, manifest.model, manifest.budget,
+                                      manifest.max_attempts, manifest.tools, manifest.input_hash)
         self._run_id = manifest.run_id
         await self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
                                                 "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
         while not state.completed and state.attempts < self.healer.max_attempts:
             try:
-                raw_decision = await self._profile_async(
-                    "decision", lambda: _invoke_nonblocking(self._decide, state)
-                )
+                with self._profile_phase("decision"):
+                    raw_decision = await _invoke_nonblocking(self._decide, state)
             except Exception as exc:
                 state.attempts += 1
-                await self._emit(Event("decision.failed", {"error": type(exc).__name__}))
+                await self._emit(Event("decision.failed", self._failure_payload(exc)))
                 repair = self._resolve_repair(
-                    self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
+                    self.healer.validate(self._plan_failure(exc, state.attempts)))
                 await self._emit(Event("run.repair_requested", {
                     "attempt": state.attempts, "reason": type(exc).__name__, "action": repair.name,
                 }))
@@ -202,7 +194,7 @@ class AsyncAgentRuntime:
                 decision = validate_decision(raw_decision,
                                              expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
             except Exception as exc:
-                await self._emit(Event("decision.rejected", {"error": type(exc).__name__}))
+                await self._emit(Event("decision.rejected", self._failure_payload(exc)))
                 await self._emit(Event("run.completed", {"completed": False, "attempts": state.attempts,
                                                           "reason": "decision-rejected"}))
                 raise
@@ -234,11 +226,9 @@ class AsyncAgentRuntime:
                 continue
             try:
                 phase = "tool_effect" if decision.action == "tool" else "provider_effect"
-                result = await self._profile_async(
-                    phase,
-                    lambda: (self._execute_tool(decision) if decision.action == "tool"
-                             else _invoke_nonblocking(self.provider.implement, decision)),
-                )
+                with self._profile_phase(phase):
+                    result = (await self._execute_tool(decision) if decision.action == "tool"
+                              else await _invoke_nonblocking(self.provider.implement, decision))
                 if not isinstance(result, dict):
                     raise TypeError("provider result must be an object")
                 canonical(result)
@@ -257,9 +247,9 @@ class AsyncAgentRuntime:
                 state.attempts += 1
                 await self._emit(Event("effect.failed", {"action": decision.action,
                                                           "provider": provider_name(self.provider),
-                                                          "error": type(exc).__name__}))
+                                                          **self._failure_payload(exc)}))
                 repair = self._resolve_repair(
-                    self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
+                    self.healer.validate(self._plan_failure(exc, state.attempts)))
                 await self._emit(Event("run.repair_requested", {"attempt": state.attempts,
                                                                   "reason": type(exc).__name__, "action": repair.name}))
                 self.healer.apply(repair, state.facts)

@@ -238,6 +238,15 @@ accepted by `SoftwareWorkbench.from_config(...)` and asynchronous execution.
 Profiling remains opt-in, so applications that do not provide a profiler pay no
 profiling clock or serialization cost.
 
+Each execution has a unique `run_id` for event correlation. The run manifest also
+contains a stable `run_fingerprint` derived from the goal, policy, model, inputs,
+budgets, tools, and retry bound. Use the fingerprint for reproducibility and cache
+comparison; use `run_id` for execution identity and replay.
+
+JSONL durability calls `fsync` after every append by default. For workloads where
+batched durability is acceptable, construct `JsonlEventLog(path, sync_every=N)` to
+sync every N appends instead.
+
 ## Project layout
 
 | Path | Responsibility |
