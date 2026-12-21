@@ -171,7 +171,9 @@ Learning lifecycle events are `learning.proposed` and `learning.approved`.
 ## Implemented interfaces
 
 The initial kernel provides a JSONL event store for local durable replay.
-The store flushes and synchronizes every append.
+The store flushes every append. With the default `sync_every=1`, it also
+synchronizes every append; when batching is configured, it synchronizes after
+each N appends on that log instance.
 The store checks sequence numbers and event hashes when it opens.
 The kernel provides an adapter for objects with an `invoke` method.
 This adapter can wrap a LangChain Runnable or a LangGraph compiled graph.
@@ -179,6 +181,10 @@ The runtime publishes committed events to an event bus.
 The runtime provides receipt-based duplicate suppression and execution replay.
 The runtime emits a deterministic run manifest.
 The manifest declares the model, policy version, token budget, tools, and run ID.
+The manifest declares a generated unique execution `run_id`; callers that supply
+an explicit ID are responsible for its uniqueness. It also declares a stable
+`run_fingerprint`; equivalent workloads may share a fingerprint but never an
+execution identity.
 Context selection orders items by priority and then by key.
 Tool authorization uses an explicit allow-list.
 The runtime provides named adapters for LangChain Runnables and compiled LangGraph graphs.
@@ -292,6 +298,8 @@ In-memory and JSONL event logs serialize concurrent appends.
 `UsageTrackingProvider` records deterministic estimated usage in effect events.
 `RunReport` aggregates token usage for operator inspection.
 Decision traces preserve rationale and policy version for each action.
+Decision and effect failures preserve stable error codes, retryability, and
+suggested repairs without persisting raw exception messages.
 ToolRegistry can apply per-tool ODRL policies after coarse allow-list checks.
 Strict runtime mode rejects decisions from an unexpected policy version.
 ExecutionReplayer verifies sequence and content integrity before replay.

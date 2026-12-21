@@ -7,7 +7,7 @@ import asyncio
 from typing import Any
 
 from .controls import RunManifest, TokenBudget
-from .healing import SelfHealer
+from .healing import SelfHealer, classify_failure
 from .runtime import (Decision, Event, EventLog, ExecutionState, canonical, provider_name,
                       state_input, validate_decision)
 
@@ -69,7 +69,13 @@ class AsyncAgentRuntime:
             raise TypeError("tool decision arguments must be an object")
         result = await _invoke_nonblocking(self.tool_executor, name, arguments)
         if hasattr(result, "ok") and not result.ok:
-            raise PermissionError(getattr(result, "error", None) or "tool execution failed")
+            from .tools import ToolExecutionError
+            if getattr(result, "retryable", True) is False:
+                raise PermissionError("tool authorization denied")
+            from .healing import FailureInfo
+            raise ToolExecutionError(FailureInfo(
+                getattr(result, "error_code", None) or "tool_failure", True,
+                getattr(result, "suggested_repair", None) or "retry"))
         return {"tool": name, "output": getattr(result, "output", result)}
 
     def _switch_provider(self) -> bool:
@@ -93,13 +99,31 @@ class AsyncAgentRuntime:
             publish = getattr(self.bus, "publish_async", None) or getattr(self.bus, "publish")
             await _maybe_await(publish(committed))
 
-    async def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None) -> ExecutionState:
+    @staticmethod
+    def _failure_payload(exc: BaseException) -> dict[str, Any]:
+        failure = classify_failure(exc)
+        return {"error": type(exc).__name__, "error_code": failure.code,
+                "retryable": failure.retryable, "suggested_repair": failure.repair}
+
+    def _plan_failure(self, exc: BaseException, attempt: int):
+        failure = classify_failure(exc)
+        if not failure.retryable:
+            from .healing import RepairAction
+            return RepairAction("stop", attempt, failure.code)
+        return self.healer.plan(type(exc).__name__, attempt)
+
+    async def run(self, goal: str, *, initial_facts: dict[str, Any] | None = None,
+                  run_id: str | None = None) -> ExecutionState:
         state = ExecutionState(goal, dict(initial_facts or {}), token_budget=self.token_budget,
                                tools=self.tools, policy_version=self.policy_version,
                                max_attempts=self.healer.max_attempts)
         manifest = RunManifest.create(goal, policy_version=self.policy_version, model=self.model_name,
                                       budget=self.token_budget, tools=self.tools, inputs=state.facts,
                                       max_attempts=self.healer.max_attempts)
+        if run_id is not None:
+            manifest = type(manifest)(run_id, manifest.run_fingerprint, manifest.goal,
+                                      manifest.policy_version, manifest.model, manifest.budget,
+                                      manifest.max_attempts, manifest.tools, manifest.input_hash)
         self._run_id = manifest.run_id
         await self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
                                                 "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
@@ -108,9 +132,9 @@ class AsyncAgentRuntime:
                 raw_decision = await _invoke_nonblocking(self._decide, state)
             except Exception as exc:
                 state.attempts += 1
-                await self._emit(Event("decision.failed", {"error": type(exc).__name__}))
+                await self._emit(Event("decision.failed", self._failure_payload(exc)))
                 repair = self._resolve_repair(
-                    self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
+                    self.healer.validate(self._plan_failure(exc, state.attempts)))
                 await self._emit(Event("run.repair_requested", {
                     "attempt": state.attempts, "reason": type(exc).__name__, "action": repair.name,
                 }))
@@ -124,7 +148,7 @@ class AsyncAgentRuntime:
                 decision = validate_decision(raw_decision,
                                              expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
             except Exception as exc:
-                await self._emit(Event("decision.rejected", {"error": type(exc).__name__}))
+                await self._emit(Event("decision.rejected", self._failure_payload(exc)))
                 await self._emit(Event("run.completed", {"completed": False, "attempts": state.attempts,
                                                           "reason": "decision-rejected"}))
                 raise
@@ -175,9 +199,9 @@ class AsyncAgentRuntime:
                 state.attempts += 1
                 await self._emit(Event("effect.failed", {"action": decision.action,
                                                           "provider": provider_name(self.provider),
-                                                          "error": type(exc).__name__}))
+                                                          **self._failure_payload(exc)}))
                 repair = self._resolve_repair(
-                    self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
+                    self.healer.validate(self._plan_failure(exc, state.attempts)))
                 await self._emit(Event("run.repair_requested", {"attempt": state.attempts,
                                                                   "reason": type(exc).__name__, "action": repair.name}))
                 self.healer.apply(repair, state.facts)

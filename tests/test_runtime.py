@@ -1,6 +1,8 @@
 from softwareworkbench.runtime import AgentRuntime, Decision, Event
 from softwareworkbench.storage import JsonlEventLog
 from softwareworkbench.adapters import RunnableProvider
+from softwareworkbench.controls import ToolPolicy
+from softwareworkbench.tools import ToolRegistry, ToolSpec
 
 
 class Provider:
@@ -15,12 +17,16 @@ class BrokenProvider:
         raise RuntimeError("provider unavailable")
 
 
-def test_runtime_is_replayable_and_event_ids_are_stable():
+def test_runtime_is_replayable_and_execution_ids_are_unique():
     first_runtime = AgentRuntime(Provider())
     second_runtime = AgentRuntime(Provider())
     assert first_runtime.run("answer the question").completed
     assert second_runtime.run("answer the question").completed
-    assert [e.event_id for e in first_runtime.log.all()] == [e.event_id for e in second_runtime.log.all()]
+    first_id = first_runtime.log.all()[0].payload["run_id"]
+    second_id = second_runtime.log.all()[0].payload["run_id"]
+    assert first_id != second_id
+    assert first_runtime.log.all()[0].payload["manifest"]["run_fingerprint"] == \
+        second_runtime.log.all()[0].payload["manifest"]["run_fingerprint"]
 
 
 def test_decision_is_explicit_and_versioned():
@@ -42,6 +48,55 @@ def test_provider_failure_is_bounded_and_recorded_as_repair():
     assert runtime.log.all()[-2].payload["action"] == "stop"
     assert all(event.payload["action"] != "switch_provider"
                for event in runtime.log.all() if event.kind == "run.repair_requested")
+    failure = next(event for event in runtime.log.all() if event.kind == "effect.failed")
+    assert failure.payload["error_code"] == "runtimeerror_failure"
+    assert failure.payload["retryable"] is True
+
+
+def test_permission_failures_stop_without_repeating_the_same_effect():
+    class ForbiddenProvider:
+        def implement(self, decision):
+            raise PermissionError("denied")
+
+    runtime = AgentRuntime(ForbiddenProvider())
+    state = runtime.run("goal")
+    assert not state.completed
+    assert [event.kind for event in runtime.log.all()].count("effect.failed") == 1
+    repair = next(event for event in runtime.log.all() if event.kind == "run.repair_requested")
+    assert repair.payload["action"] == "stop"
+
+
+def test_tool_timeout_remains_retryable_but_tool_permission_denial_stops():
+    calls = []
+    tools = ToolRegistry(ToolPolicy(["probe"]))
+
+    def probe(_):
+        calls.append(True)
+        if len(calls) == 1:
+            raise TimeoutError()
+        return {"answer": "ok"}
+
+    tools.register(ToolSpec("probe", "Probe", {
+        "type": "object", "properties": {}, "required": []
+    }, probe))
+
+    class Engine:
+        def decide(self, state):
+            if "output" not in state.facts:
+                return Decision("tool", {"name": "probe", "arguments": {}}, "Probe.", "rego-v1")
+            return Decision("finish", {}, "Done.", "rego-v1")
+
+    runtime = AgentRuntime(lambda _: {}, engine=Engine(), tool_executor=tools.call_tool)
+    assert runtime.run("goal").completed
+    failures = [event for event in runtime.log.all() if event.kind == "effect.failed"]
+    assert failures[0].payload["error_code"] == "timeouterror_transient"
+    assert failures[0].payload["retryable"] is True
+
+    denied = AgentRuntime(lambda _: {}, engine=Engine(), tool_executor=ToolRegistry(
+        ToolPolicy([])).call_tool)
+    state = denied.run("goal")
+    assert not state.completed
+    assert [event for event in denied.log.all() if event.kind == "effect.failed"][0].payload["error_code"] == "permission_denied"
 
 
 def test_reduce_context_repair_changes_next_attempt_input():
@@ -103,6 +158,7 @@ def test_invalid_decision_is_rejected_before_provider_call():
     assert [event.kind for event in runtime.log.all()] == [
         "run.started", "decision.rejected", "run.completed"
     ]
+    assert runtime.log.all()[1].payload["error_code"] == "valueerror_validation"
 
 
 def test_decision_engine_failure_is_recorded_and_bounded():
