@@ -10,8 +10,10 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 import json
 from copy import deepcopy
+from contextlib import contextmanager
 from typing import Any, Callable, Protocol
 import threading
+import time
 from .controls import RunManifest, TokenBudget
 from .redaction import redact
 
@@ -126,7 +128,8 @@ class AgentRuntime:
                  token_budget: TokenBudget | None = None, policy_version: str = "rego-v1",
                  tools: tuple[str, ...] = (), enforce_policy_version: bool = False,
                  fallback_providers: tuple[ImplementationProvider, ...] = (),
-                 tool_executor: Callable[[str, dict[str, Any]], Any] | None = None) -> None:
+                 tool_executor: Callable[[str, dict[str, Any]], Any] | None = None,
+                 profiler: Any | None = None) -> None:
         self.provider = provider
         self._providers = (provider, *fallback_providers)
         self._provider_index = 0
@@ -149,7 +152,83 @@ class AgentRuntime:
         self.tools = tuple(sorted(set(tools)))
         self.enforce_policy_version = enforce_policy_version
         self.tool_executor = tool_executor
+        self.profiler = profiler
+        # Keep the hot path free of clock calls when profiling is not requested.
+        self._profiling_enabled = profiler is not None and getattr(profiler, "enabled", True)
+        self._profile_results: dict[str, float] = {}
+        self._profile_run_context: Any | None = None
         self._run_id: str | None = None
+
+    @property
+    def profile_results(self) -> dict[str, float]:
+        """Timing totals from the most recent run, in milliseconds."""
+        return dict(self._profile_results)
+
+    def _record_profile(self, phase: str, elapsed_ns: int) -> None:
+        if not self._profiling_enabled:
+            return
+        duration_ms = elapsed_ns / 1_000_000
+        self._profile_results[phase] = self._profile_results.get(phase, 0.0) + duration_ms
+        record = getattr(self.profiler, "record_phase", None) or getattr(self.profiler, "record", None)
+        if record is not None:
+            try:
+                record(phase, duration_ms, run_id=self._run_id)
+            except TypeError:
+                # Support the small, common two-argument profiler API as well.
+                record(phase, duration_ms)
+
+    def _start_profile(self) -> int | None:
+        if not self._profiling_enabled:
+            return None
+        self._profile_results = {}
+        run_context = getattr(self.profiler, "run", None)
+        if callable(run_context):
+            self._profile_run_context = run_context(self._run_id)
+            self._profile_run_context.__enter__()
+        start_run = getattr(self.profiler, "start_run", None)
+        if start_run is not None and self._profile_run_context is None:
+            try:
+                start_run(self._run_id)
+            except TypeError:
+                start_run()
+        return time.perf_counter_ns()
+
+    def _finish_profile(self, started_ns: int | None) -> None:
+        if started_ns is None:
+            return
+        self._record_profile("total_run", time.perf_counter_ns() - started_ns)
+        finish_run = getattr(self.profiler, "end_run", None) or getattr(self.profiler, "report", None)
+        if self._profile_run_context is not None:
+            self._profile_run_context.__exit__(None, None, None)
+            self._profile_run_context = None
+        elif finish_run is not None:
+            try:
+                finish_run(self._run_id, self.profile_results)
+            except TypeError:
+                try:
+                    finish_run(self.profile_results)
+                except TypeError:
+                    finish_run()
+
+    @contextmanager
+    def _profile_phase(self, phase: str):
+        if not self._profiling_enabled:
+            yield
+            return
+        phase_context = getattr(self.profiler, "phase", None)
+        if callable(phase_context):
+            started = time.perf_counter_ns()
+            try:
+                with phase_context(phase):
+                    yield
+            finally:
+                self._record_profile(phase, time.perf_counter_ns() - started)
+            return
+        started = time.perf_counter_ns()
+        try:
+            yield
+        finally:
+            self._record_profile(phase, time.perf_counter_ns() - started)
 
     def _execute_tool(self, decision: Decision) -> dict[str, Any]:
         if self.tool_executor is None:
@@ -181,7 +260,8 @@ class AgentRuntime:
     def _emit(self, event: Event) -> Event:
         if self._run_id is not None and "run_id" not in event.payload:
             event = Event(event.kind, {**event.payload, "run_id": self._run_id})
-        committed = self.log.append(event)
+        with self._profile_phase("event_append"):
+            committed = self.log.append(event)
         if self.bus is not None:
             self.bus.publish(committed)
         return committed
@@ -194,92 +274,99 @@ class AgentRuntime:
                                       budget=self.token_budget, tools=self.tools, inputs=state.facts,
                                       max_attempts=self.healer.max_attempts)
         self._run_id = manifest.run_id
-        self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
-                                          "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
-        while not state.completed and state.attempts < self.healer.max_attempts:
-            try:
-                raw_decision = self._decide(state)
-            except Exception as exc:
-                state.attempts += 1
-                self._emit(Event("decision.failed", {"error": type(exc).__name__}))
-                repair = self._resolve_repair(
-                    self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
-                self._emit(Event("run.repair_requested", {
-                    "attempt": state.attempts, "reason": type(exc).__name__, "action": repair.name,
-                }))
-                self.healer.apply(repair, state.facts)
-                if repair.name == "switch_provider":
-                    self._switch_provider()
-                if repair.name == "stop":
-                    break
-                continue
-            try:
-                decision = validate_decision(raw_decision, expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
-            except Exception as exc:
-                self._emit(Event("decision.rejected", {"error": type(exc).__name__}))
-                self._emit(Event("run.completed", {"completed": False, "attempts": state.attempts,
-                                                     "reason": "decision-rejected"}))
-                raise
-            self._emit(Event("decision.made", {
-                "decision": decision.__dict__,
-                "state": state_input(state),
-            }))
-            if decision.action == "finish":
-                state.completed = True
-                break
-            if decision.action == "repair":
-                state.attempts += 1
-                from .healing import RepairAction
-                requested = decision.arguments.get("action", "retry")
+        profile_started = self._start_profile()
+        try:
+            self._emit(Event("run.started", {"goal": goal, "run_id": manifest.run_id,
+                                              "manifest": manifest.__dict__ | {"budget": manifest.budget.__dict__}}))
+            while not state.completed and state.attempts < self.healer.max_attempts:
                 try:
-                    repair = self.healer.validate(RepairAction(requested, state.attempts,
-                                                               decision.arguments.get("reason", "policy")))
-                except (TypeError, ValueError):
-                    repair = RepairAction("stop", state.attempts, "unknown-repair-action")
-                repair = self._resolve_repair(repair)
-                self._emit(Event("run.repair_requested", {
-                    **decision.arguments, "attempt": state.attempts, "action": repair.name,
+                    with self._profile_phase("decision"):
+                        raw_decision = self._decide(state)
+                except Exception as exc:
+                    state.attempts += 1
+                    self._emit(Event("decision.failed", {"error": type(exc).__name__}))
+                    repair = self._resolve_repair(
+                        self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
+                    self._emit(Event("run.repair_requested", {
+                        "attempt": state.attempts, "reason": type(exc).__name__, "action": repair.name,
+                    }))
+                    self.healer.apply(repair, state.facts)
+                    if repair.name == "switch_provider":
+                        self._switch_provider()
+                    if repair.name == "stop":
+                        break
+                    continue
+                try:
+                    decision = validate_decision(raw_decision, expected_policy_version=(self.policy_version if self.enforce_policy_version else None))
+                except Exception as exc:
+                    self._emit(Event("decision.rejected", {"error": type(exc).__name__}))
+                    self._emit(Event("run.completed", {"completed": False, "attempts": state.attempts,
+                                                         "reason": "decision-rejected"}))
+                    raise
+                self._emit(Event("decision.made", {
+                    "decision": decision.__dict__,
+                    "state": state_input(state),
                 }))
-                self.healer.apply(repair, state.facts)
-                if repair.name == "switch_provider":
-                    self._switch_provider()
-                if repair.name == "stop":
-                    break
-                continue
-            try:
-                result = (self._execute_tool(decision) if decision.action == "tool"
-                          else self.provider.implement(decision))
-                if not isinstance(result, dict):
-                    raise TypeError("provider result must be an object")
-                canonical(result)
-                usage = getattr(self.provider, "last_usage", None)
-                effect = {"action": decision.action,
-                          "provider": ("tool-registry" if decision.action == "tool"
-                                       else provider_name(self.provider)), "result": result}
-                if usage is not None and hasattr(usage, "as_dict"):
-                    effect["usage"] = usage.as_dict()
-                self._emit(Event("effect.succeeded", effect))
-                state.facts.update(result)
-                state.attempts = 0
-                if decision.action == "implement":
+                if decision.action == "finish":
                     state.completed = True
-            except Exception as exc:  # boundary: failure becomes data, then bounded repair
-                state.attempts += 1
-                self._emit(Event("effect.failed", {"action": decision.action,
-                                                     "provider": provider_name(self.provider),
-                                                     "error": type(exc).__name__}))
-                repair = self._resolve_repair(
-                    self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
-                self._emit(Event("run.repair_requested", {
-                    "attempt": state.attempts,
-                    "reason": type(exc).__name__,
-                    "action": repair.name,
-                }))
-                self.healer.apply(repair, state.facts)
-                if repair.name == "switch_provider":
-                    self._switch_provider()
-                if repair.name == "stop":
                     break
-        self._emit(Event("run.completed", {"completed": state.completed, "attempts": state.attempts}))
-        return state
+                if decision.action == "repair":
+                    state.attempts += 1
+                    from .healing import RepairAction
+                    requested = decision.arguments.get("action", "retry")
+                    try:
+                        repair = self.healer.validate(RepairAction(requested, state.attempts,
+                                                                   decision.arguments.get("reason", "policy")))
+                    except (TypeError, ValueError):
+                        repair = RepairAction("stop", state.attempts, "unknown-repair-action")
+                    repair = self._resolve_repair(repair)
+                    self._emit(Event("run.repair_requested", {
+                        **decision.arguments, "attempt": state.attempts, "action": repair.name,
+                    }))
+                    self.healer.apply(repair, state.facts)
+                    if repair.name == "switch_provider":
+                        self._switch_provider()
+                    if repair.name == "stop":
+                        break
+                    continue
+                try:
+                    phase = "tool_effect" if decision.action == "tool" else "provider_effect"
+                    with self._profile_phase(phase):
+                        result = (self._execute_tool(decision) if decision.action == "tool"
+                                  else self.provider.implement(decision))
+                    if not isinstance(result, dict):
+                        raise TypeError("provider result must be an object")
+                    canonical(result)
+                    usage = getattr(self.provider, "last_usage", None)
+                    effect = {"action": decision.action,
+                              "provider": ("tool-registry" if decision.action == "tool"
+                                           else provider_name(self.provider)), "result": result}
+                    if usage is not None and hasattr(usage, "as_dict"):
+                        effect["usage"] = usage.as_dict()
+                    self._emit(Event("effect.succeeded", effect))
+                    state.facts.update(result)
+                    state.attempts = 0
+                    if decision.action == "implement":
+                        state.completed = True
+                except Exception as exc:  # boundary: failure becomes data, then bounded repair
+                    state.attempts += 1
+                    self._emit(Event("effect.failed", {"action": decision.action,
+                                                         "provider": provider_name(self.provider),
+                                                         "error": type(exc).__name__}))
+                    repair = self._resolve_repair(
+                        self.healer.validate(self.healer.plan(type(exc).__name__, state.attempts)))
+                    self._emit(Event("run.repair_requested", {
+                        "attempt": state.attempts,
+                        "reason": type(exc).__name__,
+                        "action": repair.name,
+                    }))
+                    self.healer.apply(repair, state.facts)
+                    if repair.name == "switch_provider":
+                        self._switch_provider()
+                    if repair.name == "stop":
+                        break
+            self._emit(Event("run.completed", {"completed": state.completed, "attempts": state.attempts}))
+            return state
+        finally:
+            self._finish_profile(profile_started)
 

@@ -36,6 +36,7 @@ from .usage import AsyncUsageTrackingProvider, Usage, UsageTrackingProvider
 from .async_runtime import AsyncAgentRuntime
 from .redaction import redact
 from .decision_model import AsyncDecisionModelEngine, DecisionModelEngine, default_feature_encoder
+from .profiling import PhaseTiming, PhaseSummary, ProfileRun, ProfileReport, Profiler
 
 __all__ = ["AgentRuntime", "Decision", "Event", "EventLog", "ExecutionState", "JsonlEventLog",
            "AsyncOpaCliDecisionEngine", "AsyncOpaHttpDecisionEngine", "OpaCliDecisionEngine", "OpaHttpDecisionEngine", "RegoFixtureEngine", "AsyncOpenAICompatibleProvider", "AsyncQwen3Provider", "AsyncVllmQwen3Provider", "AsyncSglangQwen3Provider", "OpenAICompatibleProvider", "Qwen3Provider", "VllmQwen3Provider", "SglangQwen3Provider",
@@ -59,4 +60,5 @@ __all__ += ["AsyncUsageTrackingProvider", "Usage", "UsageTrackingProvider"]
 __all__ += ["AsyncAgentRuntime"]
 __all__ += ["redact"]
 __all__ += ["AsyncDecisionModelEngine", "DecisionModelEngine", "default_feature_encoder"]
+__all__ += ["PhaseTiming", "PhaseSummary", "ProfileRun", "ProfileReport", "Profiler"]
 
